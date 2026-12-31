@@ -194,6 +194,11 @@ textarea{min-height:64px;resize:vertical}
 .opt[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--accent)}
 .opt[aria-pressed="true"] i{visibility:visible}
 input[data-wo$=":reps"]::placeholder{font-size:15px;letter-spacing:-.02em}
+.cal{background:var(--surface);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.cal p{margin:0}.cal .chipgrid{grid-template-columns:repeat(3,1fr)}.cal .chipgrid button{font-size:15px;padding:0 4px}.cal .chipgrid button,.calkg>button{background:var(--surface2);color:var(--ink)}
+.calkg{display:flex;align-items:center;justify-content:space-between;gap:12px}.calkg>button{width:52px;height:52px;border:0;border-radius:12px;font-size:26px;cursor:pointer;flex:none}
+.calkg label{text-align:center;min-width:0}.calkg small{display:block;color:var(--muted)}.calkg span{font-size:20px;font-weight:600}
+.calkg input{width:92px;background:transparent;border:0;border-bottom:2px solid var(--line);color:var(--ink);text-align:center;font:italic 900 42px/1.1 var(--f-display);padding:0}
 .opt .fwhy{color:var(--ink);margin-top:8px}
 .rec{font-style:normal;font-size:13px;color:var(--accent);white-space:nowrap}
 .sub-opts{display:flex;flex-direction:column;gap:10px;padding:2px 0 6px 16px}
@@ -225,7 +230,7 @@ input[data-wo$=":reps"]::placeholder{font-size:15px;letter-spacing:-.02em}
 .vol i{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden}.vol u{display:block;height:100%;border-radius:4px;background:var(--accent)}
 .vol b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .restbar{position:absolute;left:0;right:0;bottom:0;z-index:45;background:var(--tabbar);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-.restbar .prog{position:absolute;top:0;left:0;height:4px;background:var(--accent)}
+.restbar .prog{pointer-events:none;position:absolute;top:0;left:0;height:4px;background:var(--accent)}
 .restbar .wrap{display:flex;align-items:center;gap:8px;padding-block:10px}
 .restbar .t{font-family:var(--f-display);font-style:italic;font-weight:900;font-size:min(58px,14.5vw);line-height:.9;flex:1;font-variant-numeric:tabular-nums}
 .restbar .t small{display:block;font-family:var(--f-body);font-style:normal;font-size:14px;line-height:1.2;font-weight:400;color:var(--muted)}
@@ -491,6 +496,11 @@ function suggest(exId,target,cycle){
   const info=exInfo(exId),h=histFor(exId);if(!h.length)return null;
   const last=h[0].sets,top=Math.max(...last.map(s=>num(s.kg)));const rr=repRange(target);
   if(info.t||(rr&&rr.time))return{kg:top,txt:"Même charge, tiens un peu plus longtemps"};
+  if(exId==="tractions-ass"){
+    const aid=Math.min(...last.map(s=>num(s.kg))),far=(Date.now()-parse(h[0].w.date))/864e5>28;if(!aid)return{kg:0,txt:"Vise 1 rep de plus que la dernière fois"};
+    if(far)return{kg:aid+10,txt:"Longue pause : reprends avec 10 kg d'aide en plus"};
+    return rr&&last.every(s=>num(s.reps)>=rr.hi)&&aid>5?{kg:aid-5,txt:"5 kg d'aide en moins : haut de fourchette atteint",up:1}:{kg:aid,txt:"Même aide, vise 1 rep de plus par série"};
+  }
   const w=curWeek(),A=cycle?progAdapt():0,off=Math.floor((Date.now()-parse(h[0].w.date))/864e5);
   if(off>28){const f=off>180?.5:off>90?.6:.8,t=off>60?Math.round(off/30)+" mois":Math.round(off/7)+" semaines";return top?{kg:roundKg(top*f),txt:`${t} sans cet exercice : repars plus léger, puis remonte`}:{kg:0,txt:`${t} sans cet exercice : fais moins de reps que la dernière fois`}}
   if(cycle&&cycW(w,A)===9)return{kg:round05(top*.8),txt:"Semaine allégée : charge -20 %"};
@@ -501,8 +511,106 @@ function suggest(exId,target,cycle){
     if(two)return{kg:top+inc,txt:`+${fmtW(inc)} kg : réussi deux séances de suite`,up:1};
     return{kg:top,txt:atTop?"Réussi. Refais-le une fois avant d'augmenter":"Même charge, prends ton temps"};
   }
-  if(atTop){const inc=info.g==="Jambes"?5:2.5;return{kg:top+inc,txt:`+${fmtW(inc)} kg : haut de fourchette atteint la dernière fois`,up:1}}
+  if(atTop){
+    let inc=incKg(exId,top),k=0;const good=x=>Math.max(...x.sets.map(s=>num(s.kg)))===top&&x.sets.filter(s=>num(s.kg)>=top).every(s=>num(s.reps)>=rr.hi);
+    while(k<h.length&&good(h[k]))k++;
+    if(Math.min(...last.filter(s=>num(s.kg)>=top).map(s=>num(s.reps)))>=rr.hi+4&&inc*2<=top*.15)inc*=2;
+    return{kg:top+inc,txt:k>=2?`${k} séances réussies à ${fmtW(top)} kg. ${fmtW(top+inc)} kg est à ta portée`:`+${fmtW(inc)} kg : haut de fourchette atteint la dernière fois`,up:1}}
   return{kg:top,txt:"Même charge, vise 1 rep de plus par série"};
+}
+/* ---------- Trouver sa charge : des paliers légers, jamais de max ni d'échec ----------
+   Le profil ne donne qu'un départ prudent. La charge vient des réponses de la personne.
+   Charges de départ et plafonds de montée : repères prudents, à faire relire par un professionnel. */
+/* départ pour un homme de 80 kg qui débute ; haltères : par haltère */
+const START={"dc-halt":8,dci:8,"ecarte-halt":5,devep:6,elevlat:3,"oiseau-halt":3,curl:6,"curl-marteau":6,"triceps-halt":6,"rowing-halt":12,goblet:10,bulgare:5,"rdl-halt":10,
+ "dc-machine":20,"dci-machine":15,pecdeck:15,"dev-machine":10,"elevlat-machine":10,oiseau:10,dips:20,"curl-pupitre":10,tirv:25,tirh:25,rowing:20,pullover:10,"ecarte-poulie":5,facepull:10,"elevlat-poulie":2.5,triceps:10,"triceps-nuque":7.5,"curl-poulie":10,
+ "curl-barre":10,"barre-front":10,legext:20,"legext-uni":10,legcurl:15,"legcurl-uni":7.5,hipthrust:20,kickback:10,adducteurs:20,abducteurs:20,presse:40,hack:20,mollets:20,"mollets-assis":10,"mollets-presse":40};
+const SPOT=new Set(["dc-barre","dci-barre","dm-barre","squat"]);
+const isLeg=id=>exInfo(id).g==="Jambes";
+/* plus petit palier utile selon le matériel */
+const stepKg=(id,kg)=>EXQ[id]==="h"?(kg<10?1:2):(EXQ[id]==="m"||EXQ[id]==="p")&&kg>=40?5:2.5;
+const incKg=(id,kg)=>EXQ[id]==="h"?stepKg(id,kg):isLeg(id)?5:2.5;
+const snapKg=(id,kg)=>{const st=stepKg(id,kg);return Math.max(st,Math.floor(kg/st+1e-6)*st)};
+function startKg(id,soft){
+  const m=S.cfg.me||{},bw=num(m.weight),sx=m.sex==="h"?1:m.sex==="f"?.5:.6,ref=m.sex==="h"?80:62;
+  const w=bw?Math.min(1.25,Math.max(.75,bw/ref)):1,lv=soft?1:{inter:1.3,av:1.6}[m.past]||1,old=num(m.age)>=60?.8:1;
+  if(BAR20.has(id))return soft||m.sex!=="h"?20:{inter:30,av:40}[m.past]||20;
+  return snapKg(id,(START[id]||10)*sx*w*lv*old);
+}
+/* réponse, reps en réserve retenues (toujours le bas de la tranche au-dessus de 4) */
+const CAL_A=[["0 ou 1",.5],["2 ou 3",2.5],["4 ou 5",4],["6 à 9",6],["10 à 14",10],["15 et plus",15]];
+/* Faut-il chercher la charge ? jamais fait, longue pause, ou fin de l'adaptation */
+function calFor(r,e,target,rir,w){
+  const id=e.exId;if(!isLoaded(id)||id==="tractions-ass"||!START[id]&&!BAR20.has(id))return null;
+  const m=S.cfg.me||{},h=histFor(id),last=h[0],top=last?Math.max(...last.sets.map(x=>num(x.kg))):0,off=last?Math.floor((Date.now()-parse(last.w.date))/864e5):0;
+  const after=!!(last&&r&&r.adapt&&!inAdapt(r,w)&&hasCycle()&&weekOf(last.w.date)<=r.adapt&&weekOf(last.w.date)>=1);
+  if(last&&top&&off<=90&&!after)return null;
+  const kid=num(m.age)>0&&num(m.age)<18,hurt=(m.block||[]).includes("douleur"),soft=inAdapt(r,w)||kid||hurt;
+  const rr=repRange(target)||{lo:8,hi:12},lo=Math.min(12,soft?Math.max(8,rr.lo):rr.lo);
+  return{on:!!e.main,kg:top?snapKg(id,off>90?top*.5:top):startKg(id,soft),lo,r:soft?4:Math.max(2,rir==null?3:rir),soft,slow:soft||off>90||!m.past||m.past==="deb",main:!!e.main,why:after?"adapt":top?"pause":"new",tries:[],low:0,high:0};
+}
+const calWant=c=>c.r>=4?2:1;
+/* Charge suivante, ou fin de la recherche. a : numéro de la réponse.
+   Règle de sécurité : on ne monte jamais plus haut que ce que la série vient de prouver, avec 1 rep de marge. */
+function calStep(c,id,kg,a){
+  const want=calWant(c),st=stepKg(id,kg),one=e1rm(kg,c.lo+CAL_A[a][1]),est=one/(1+(c.lo+c.r)/30),proven=one/(1+(c.lo+1)/30),end=(x,why)=>({end:x,why});
+  c.tries.push({kg,a});
+  if(a===want)return end(kg,"ok");
+  if(a>want){
+    c.low=Math.max(c.low,kg);if(c.tries.length>=6)return end(kg,"easy");
+    const cap=Math.min(proven,kg+(isLeg(id)?(c.slow?20:40):(c.slow?10:20)));
+    let nx=snapKg(id,a>=3?cap:Math.min(cap,Math.max(est,kg+st)));
+    if(nx<=kg)return end(kg,"step");
+    if(c.high&&nx>=c.high){nx=snapKg(id,(kg+c.high)/2);if(nx<=c.low)return end(c.low,"near")}
+    return{kg:nx};
+  }
+  c.high=c.high?Math.min(c.high,kg):kg;
+  let nx=snapKg(id,Math.min(est,kg-st));
+  if(c.low){if(nx<=c.low){nx=snapKg(id,(c.low+kg)/2);if(nx<=c.low||nx>=kg)return end(c.low,"near")}}
+  else if(nx>=kg)return end(kg,"min");
+  if(c.tries.length>=6)return end(c.low||nx,"near");
+  return{kg:nx};
+}
+function calAct(i,a){
+  const e=S.active.ex[i],c=e.cal,id=e.exId,inp=document.getElementById("cal-"+i);if(!c)return;
+  const kg=inp?num(inp.value):c.kg;
+  if(a==="open"){c.on=true;c.msg=""}
+  else if(a==="skip"){c.on=false;c.msg=""}
+  else if(a==="up"||a==="down"){const st=stepKg(id,kg);c.kg=Math.max(st,kg+(a==="up"?st:-st))}
+  else if(a==="stop"){c.on=false;c.pain=true;e.sug=null;c.msg="On s'arrête là pour cet exercice. Passe au suivant. Si la douleur revient ou dure, consulte.";S.rest=null}
+  else{
+    if(!(kg>0)){toast("Indique la charge utilisée");return}
+    const n=+a,r=calStep(c,id,kg,n);
+    if(r.end){
+      const ok=r.why==="ok",s0=e.sets[0],rr=repRange(e.target.split("×").pop())||{};
+      c.on=false;c.res=r.end;c.msg="";
+      e.sug={kg:r.end,txt:ok?`Tu l'as soulevée ${c.lo} fois avec ${CAL_A[n][0].replace(" ou "," à ")} reps de marge. C'est ta charge.`:{easy:"C'est encore facile. On garde cette charge aujourd'hui et tu monteras à la prochaine séance.",step:"Le poids au-dessus est un trop gros saut. Garde celui-ci et gagne d'abord des reps.",near:"C'est la charge la plus juste pour aujourd'hui.",min:"C'est le plus léger possible ici. Fais moins de reps, ou choisis un exercice plus facile."}[r.why]};
+      if(ok&&s0&&!s0.done&&(s0.f||1)===1&&s0.pre==null&&c.lo>=(num(String(s0.t||"").match(/\d+/))||99)){s0.kg=String(kg);s0.reps=String(c.lo);s0.done=true;e.sug.txt+=" Cette série compte déjà."}
+      if(num(e.rest))S.rest={end:Date.now()+num(e.rest)*1000,total:num(e.rest)*1000};
+    }else{
+      const up=r.kg>kg;c.kg=r.kg;
+      c.msg=up?`${fmtW(kg)} kg te laissait encore ${CAL_A[n][0].replace("15 et plus","plus de 15").replace(" ou "," à ")} reps. ${fmtW(r.kg)} kg est à ta portée.`:`${fmtW(kg)} kg, c'est un peu lourd pour aujourd'hui. On redescend, c'est normal.`;
+      const t=n>=3?60:n===2?90:120;S.rest={end:Date.now()+t*1000,total:t*1000};
+    }
+  }
+  saveActive();renderWo();renderRest();
+  /* la carte remonte sous l'en-tête : les réponses restent au-dessus de la barre de repos */
+  if(a!=="up"&&a!=="down"){const wo=document.querySelector("#wo .wo"),w=wo&&wo.querySelectorAll(".wx")[i],t=w&&(w.querySelector(".cal")||w);if(t){const hd=wo.querySelector(".wo-head");wo.scrollTop+=t.getBoundingClientRect().top-(hd?hd.getBoundingClientRect().bottom:0)-10}}
+}
+function calCard(e,i){
+  const c=e.cal,id=e.exId;if(!c)return"";
+  if(!c.on)return(c.msg?`<div class="alert info"><p>${esc(c.msg)}</p></div>`:"")+(c.res||c.pain?"":`<button class="btn sm soft" data-act="cal" data-i="${i}" data-a="open">Trouver ma charge</button>`);
+  const n=c.tries.length,bar=BAR20.has(id),unit=EXQ[id]==="h"?(id==="goblet"||id==="triceps-halt"||id==="rowing-halt"?"L'haltère":"Chaque haltère"):bar?"Barre comprise":id==="presse"||id==="hack"||id==="mollets-presse"?"Sans compter le chariot":"Charge";
+  const intro={new:"Pas besoin de connaître ton max. On part léger et on monte par paliers.",pause:"Longue pause sur cet exercice : on repart plus léger pour retrouver ta charge.",adapt:"Ton adaptation est finie. On cherche ta nouvelle charge, tu peux sûrement plus."}[c.why];
+  return`<div class="cal"><div class="row between"><b>${n?`Palier ${n+1}`:"Trouve ta charge"}</b><button class="btn sm ghost" data-act="cal" data-i="${i}" data-a="skip">Je la connais déjà</button></div>
+   <p class="${c.msg?"":"muted"}">${nb(esc(c.msg||intro))}</p>
+   <div class="calkg"><button data-act="cal" data-i="${i}" data-a="down" aria-label="Moins lourd">−</button><label for="cal-${i}"><small>${unit}</small><span><input id="cal-${i}" inputmode="decimal" value="${esc(fmtW(c.kg))}" data-cal="${i}" aria-label="Charge du palier en kg"> kg</span></label><button data-act="cal" data-i="${i}" data-a="up" aria-label="Plus lourd">+</button></div>
+   ${bar?(c.kg<20?'<p class="muted small">Moins de 20 kg : prends une barre plus légère, des haltères ou une machine.</p>':barLine({exId:id,sets:[{kg:c.kg,done:false}]})):""}
+   ${SPOT.has(id)?'<p class="small"><b>Avant de commencer :</b> sécurités réglées, ou quelqu\'un à côté de toi.</p>':""}
+   <p><b>Fais ${c.lo} reps, pas plus, même si c'est facile.</b> <span class="muted">Si les 2 premières sont déjà dures, repose et réponds « 0 ou 1 ».</span></p>
+   <p class="muted small">Combien de reps aurais-tu pu faire en plus, sans perdre le bon geste ?</p>
+   <div class="chipgrid">${CAL_A.map(([t],k)=>`<button data-act="cal" data-i="${i}" data-a="${k}">${t}</button>`).join("")}</div>
+   <button class="btn sm ghost" data-act="cal" data-i="${i}" data-a="stop">J'ai mal ou je perds le bon geste</button></div>`;
 }
 /* avant la date de début, la prochaine séance est la première du programme */
 const notStarted=()=>hasCycle()&&S.cfg.start>iso(new Date());
@@ -774,6 +882,7 @@ function advise(m){
   why.push([METH[method].n,method==="super"?"Deux exercices enchaînés, pour gagner du temps.":method==="topback"?(m.block.includes("resultats")?"Une série lourde à battre à chaque séance : tu vois tes progrès.":goal==="force"?"Une série lourde pour la force, puis du volume plus léger.":"Une série lourde puis des séries plus légères, pour casser la routine."):"Simple à suivre : tu ajoutes du poids quand tu réussis toutes tes reps."]);
   why.push([`${rir} rep${rir>1?"s":""} en réserve par série`,rir===3?"Tu gardes de la marge pour bien exécuter et récupérer.":rir===1?"Tu as l'expérience et la récupération pour forcer.":"Assez dur pour progresser, sans aller à l'échec."]);
   const adapt=adaptWeeks(m);if(adapt)why.push([`${adapt} semaines d'adaptation`,adaptWhy(m)]);
+  if(m.place!=="rien")why.push(["Tes charges",adapt?"Tu ne sais pas combien mettre ? L'appli t'aide à trouver une charge légère, puis la bonne à la fin de l'adaptation. Sans test de max.":"Tu ne sais pas combien mettre ? À la première séance, l'appli t'aide à trouver ta charge par paliers. Sans test de max."]);
   if(lost)why.push(["Un plan clair",m.place==="salle"?"Une méthode simple et des machines guidées d'abord. L'appli te dit quoi faire à chaque série.":"Une méthode simple. L'appli te dit quoi faire à chaque série."]);
   if(hurt)why.push(["Retour prudent","Plus de marge à l'effort et moins de mouvements difficiles. Si la douleur revient, arrête l'exercice et consulte."]);
   if(m.block.includes("ennui")&&method!=="topback")why.push(["De la variété","Quand un muscle revient dans la semaine, l'exercice change si ton matériel le permet."]);
@@ -1496,9 +1605,11 @@ function renderWo(){
   if(!a.ex.length)h+=`<div class="card empty"><p>Ajoute ton premier exercice.</p></div>`;
   a.ex.forEach((e,i)=>{
     const info=exInfo(e.exId),prev=prevFor(e.exId),t=info.t;
-    h+=`<div class="wx"><div class="wx-head"><div class="stack" style="gap:2px;min-width:0"><button class="wx-name" data-act="exdetail" data-id="${esc(e.exId)}">${esc(e.name||info.n)}</button>${e.target||e.sug?`<span class="small ${e.sug&&e.sug.up?'accent-t':'muted'}">Objectif : ${esc(e.target||'')}${e.sug&&e.sug.kg?' · '+esc(fmtW(e.sug.kg))+' kg':''}</span>`:''}${e.sug?`<span class="small muted">${esc(e.sug.txt)}</span>`:''}${e.tip?`<span class="small muted">${esc(e.tip)}</span>`:''}${e.note||info.note?`<span class="small muted">${esc(e.note||info.note)}</span>`:''}</div>
+    h+=`<div class="wx"><div class="wx-head"><div class="stack" style="gap:2px;min-width:0"><button class="wx-name" data-act="exdetail" data-id="${esc(e.exId)}">${esc(e.name||info.n)}</button>${e.target||e.sug?`<span class="small ${e.sug&&e.sug.up?'accent-t':'muted'}">Objectif : ${esc(e.target||'')}${e.sug&&e.sug.kg&&!(e.cal&&e.cal.on)?' · '+esc(fmtW(e.sug.kg))+' kg':''}</span>`:''}${e.sug&&!(e.cal&&e.cal.on)?`<span class="small muted">${esc(e.sug.txt)}</span>`:''}${e.tip?`<span class="small muted">${esc(e.tip)}</span>`:''}${e.note||info.note?`<span class="small muted">${esc(e.note||info.note)}</span>`:''}</div>
       <button class="icon-btn" data-act="rmex" data-i="${i}" aria-label="Retirer l'exercice">${ICON.x}</button></div>
-      ${barLine(e)}<div class="row small muted">Repos <select class="field" style="width:auto;padding:4px 8px" data-wo="${i}:rest" aria-label="Temps de repos">${restOpts(e.rest)}</select></div>
+      ${calCard(e,i)}${e.cal&&e.cal.on?"</div>":""}`;
+    if(e.cal&&e.cal.on)return;
+    h+=`${barLine(e)}<div class="row small muted">Repos <select class="field" style="width:auto;padding:4px 8px" data-wo="${i}:rest" aria-label="Temps de repos">${restOpts(e.rest)}</select></div>
       <div class="set-grid"><span class="h" style="text-align:center">Série</span><span class="h">Précédent</span><span class="h" style="text-align:center">kg</span><span class="h" style="text-align:center">${t?'Sec':'Reps'}</span><span class="h"></span>`;
     e.sets.forEach((s,j)=>{const p=prev&&prev[j];const cls=s.done?'done':'';
       const pk=planKg(e,j);h+=`<span class="no ${s.tag?"tag":""}">${s.tag?esc(s.tag):j+1}</span><button class="prev" data-act="useprev" data-i="${i}" data-j="${j}" ${p?'':'disabled'}>${p?esc(fmtW(num(p.kg))+' kg × '+p.reps):'—'}</button>
@@ -1534,7 +1645,7 @@ function startWorkout(r){
   const w=Math.max(1,curWeek());
   S.active={startTs:Date.now(),routineId:r?r.id:null,name:r?r.name:"Séance libre",program:!!(r&&r.program),ex:r?(r.ex||[]).map(e=>exAt(r,e,w)).map(e=>{
     const n=nBase(r,e,w),info=exInfo(e.exId),rir=rirFor(r,w);
-    return{exId:e.exId,name:e.name||info.n,target:dose(e,n),m:e.m||"",tip:[rirTxt(rir),inAdapt(r,w)&&!info.t&&e.m!=="tempo"?"Descente en 3 s, sans à-coups":"",methodNote(e)].filter(Boolean).join(" · "),rest:e.rest??90,note:e.note||"",sug:suggest(e.exId,mainTarget(e,n),r.program)||(inAdapt(r,w)&&isLoaded(e.exId)?{kg:0,txt:"Choisis une charge que tu pourrais soulever environ 20 fois"}:null),sets:scheme(e,n).map(x=>({kg:"",reps:"",done:false,t:x.t,f:x.f,tag:x.tag||"",...(x.pre!=null?{pre:x.pre}:{})}))}}):[]};
+    return{exId:e.exId,name:e.name||info.n,target:dose(e,n),m:e.m||"",tip:[rirTxt(rir),inAdapt(r,w)&&!info.t&&e.m!=="tempo"?"Descente en 3 s, sans à-coups":"",methodNote(e)].filter(Boolean).join(" · "),rest:e.rest??90,note:e.note||"",sug:suggest(e.exId,mainTarget(e,n),r.program)||(inAdapt(r,w)&&isLoaded(e.exId)?{kg:0,txt:"Charge légère : tu pourrais la soulever environ 20 fois"}:null),cal:calFor(r,e,mainTarget(e,n),rir,w),sets:scheme(e,n).map(x=>({kg:"",reps:"",done:false,t:x.t,f:x.f,tag:x.tag||"",...(x.pre!=null?{pre:x.pre}:{})}))}}):[]};
   saveActive();S.woOpen=true;S.confirm=null;S.sheet=null;S.prevSheet=null;renderAll();
 }
 function openFinish(){
@@ -1641,6 +1752,7 @@ let toastT;
 function toast(m){let t=document.querySelector(".toast");if(!t){t=document.createElement("div");t.className="toast";t.setAttribute("role","status");document.getElementById("app").appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},2600)}
 
 /* ---------- Saisie ---------- */
+document.addEventListener("input",e=>{const ci=e.target.dataset&&e.target.dataset.cal;if(ci==null||!S.active||!S.active.ex[+ci]||!S.active.ex[+ci].cal)return;S.active.ex[+ci].cal.kg=num(e.target.value);saveActive()});
 document.addEventListener("input",e=>{
   const el=e.target;
   if(el.id==="ex-search")return applyFilter("ex");
@@ -1678,6 +1790,7 @@ document.addEventListener("click",async ev=>{
   case"start":{const r=routineById(b.dataset.id);if(r)startWorkout(r);break}
   case"startempty":startWorkout(null);break;
   case"finish":openFinish();break;
+  case"cal":calAct(+b.dataset.i,b.dataset.a);break;
   case"askdiscard":S.confirm="discard";renderWo();break;
   case"cancelconfirm":S.confirm=null;renderWo();renderSheet();break;
   case"discard":S.active=null;S.rest=null;S.woOpen=false;S.confirm=null;saveActive();renderAll();toast("Séance abandonnée");break;
