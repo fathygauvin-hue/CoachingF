@@ -524,7 +524,7 @@ function suggest(exId,target,cycle){
 /* départ pour un homme de 80 kg qui débute ; haltères : par haltère */
 const START={"dc-halt":8,dci:8,"ecarte-halt":5,devep:6,elevlat:3,"oiseau-halt":3,curl:6,"curl-marteau":6,"triceps-halt":6,"rowing-halt":12,goblet:10,bulgare:5,"rdl-halt":10,
  "dc-machine":20,"dci-machine":15,pecdeck:15,"dev-machine":10,"elevlat-machine":10,oiseau:10,dips:20,"curl-pupitre":10,tirv:25,tirh:25,rowing:20,pullover:10,"ecarte-poulie":5,facepull:10,"elevlat-poulie":2.5,triceps:10,"triceps-nuque":7.5,"curl-poulie":10,
- "curl-barre":10,"barre-front":10,legext:20,"legext-uni":10,legcurl:15,"legcurl-uni":7.5,hipthrust:20,kickback:10,adducteurs:20,abducteurs:20,presse:40,hack:20,mollets:20,"mollets-assis":10,"mollets-presse":40};
+ "curl-barre":10,"barre-front":10,legext:25,"legext-uni":12.5,legcurl:20,"legcurl-uni":10,hipthrust:35,kickback:12.5,adducteurs:25,abducteurs:25,presse:70,hack:25,mollets:30,"mollets-assis":20,"mollets-presse":60};
 const SPOT=new Set(["dc-barre","dci-barre","dm-barre","squat"]);
 const isLeg=id=>exInfo(id).g==="Jambes";
 /* plus petit palier utile selon le matériel */
@@ -532,8 +532,8 @@ const stepKg=(id,kg)=>EXQ[id]==="h"?(kg<10?1:2):(EXQ[id]==="m"||EXQ[id]==="p")&&
 const incKg=(id,kg)=>EXQ[id]==="h"?stepKg(id,kg):isLeg(id)?5:2.5;
 const snapKg=(id,kg)=>{const st=stepKg(id,kg);return Math.max(st,Math.floor(kg/st+1e-6)*st)};
 function startKg(id,soft){
-  const m=S.cfg.me||{},bw=num(m.weight),sx=m.sex==="h"?1:m.sex==="f"?.5:.6,ref=m.sex==="h"?80:62;
-  const w=bw?Math.min(1.25,Math.max(.75,bw/ref)):1,lv=soft?1:{inter:1.3,av:1.6}[m.past]||1,old=num(m.age)>=60?.8:1;
+  const m=S.cfg.me||{},bw=num(m.weight),sx=m.sex==="h"?1:isLeg(id)?.7:.55,ref=m.sex==="h"?80:62;
+  const w=bw?Math.min(1.25,Math.max(.75,bw/ref)):1,lv=1+({inter:.3,av:.6}[m.past]||0)*(soft?.5:1),old=num(m.age)>=60?.8:1;
   if(BAR20.has(id))return soft||m.sex!=="h"?20:{inter:30,av:40}[m.past]||20;
   return snapKg(id,(START[id]||10)*sx*w*lv*old);
 }
@@ -560,7 +560,8 @@ function calStep(c,id,kg,a){
     c.low=Math.max(c.low,kg);if(c.tries.length>=6)return end(kg,"easy");
     const cap=Math.min(proven,kg+(isLeg(id)?(c.slow?20:40):(c.slow?10:20)));
     let nx=snapKg(id,a>=3?cap:Math.min(cap,Math.max(est,kg+st)));
-    if(nx<=kg)return end(kg,"step");
+    /* petit matériel : le cran suivant est accepté s'il reste faisable, ou s'il s'agit de quelques kilos jugés très faciles */
+    if(nx<=kg){if(kg+st<=one/(1+c.lo/30)||(a===5&&kg<=5))nx=kg+st;else return end(kg,"step")}
     if(c.high&&nx>=c.high){nx=snapKg(id,(kg+c.high)/2);if(nx<=c.low)return end(c.low,"near")}
     return{kg:nx};
   }
@@ -1431,7 +1432,7 @@ function feedCard(w){
   <div class="feed-lines">${lines}${more}</div></button>`;
 }
 function viewHome(){
-  const now=new Date(),wait=notStarted(),k=wait?null:PLAN[now.getDay()],ph=phaseInfo(curWeek());
+  const now=new Date(),wait=notStarted(),k0=wait?null:PLAN[now.getDay()],did=!!k0&&S.workouts.some(w=>w.date===iso(now)&&w.routineId===k0),k=did?null:k0,ph=phaseInfo(curWeek());
   const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));const monS=iso(mon);
   const doneWeek=S.workouts.filter(w=>w.date>=monS).length;
   const day=now.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
@@ -1443,6 +1444,7 @@ function viewHome(){
   const sk=k||nx.k,sr=sk&&routineById(sk),wk=Math.max(1,curWeek());
   if(S.dbState==="on")h+=palierCard();
   if(wait)h+=`<div class="dayline"><b>Début du programme</b><span class="muted small">${fmtDate(iso(nx.d))}</span></div>`;
+  else if(did)h+=`<div class="dayline"><b>Séance du jour faite</b><span class="muted small">Repose-toi</span></div>`;
   else if(!k){const t=PLAN_TXT[now.getDay()];h+=`<div class="dayline"><b>${esc(t==="Repos"?"Jour de repos":t)}</b><span class="muted small">${t==="Cardio"?"20 à 40 min":t==="Mobilité"?"10 à 20 min":"Récupération"}</span></div>`}
   if(!wait)h+=weekStrip();
   if(!sk)h+=`<section class="hero"><div class="day">Aucun jour d'entraînement</div><a class="btn" href="#programme">Choisir mes jours</a></section>`;
@@ -1645,7 +1647,7 @@ function startWorkout(r){
   const w=Math.max(1,curWeek());
   S.active={startTs:Date.now(),routineId:r?r.id:null,name:r?r.name:"Séance libre",program:!!(r&&r.program),ex:r?(r.ex||[]).map(e=>exAt(r,e,w)).map(e=>{
     const n=nBase(r,e,w),info=exInfo(e.exId),rir=rirFor(r,w);
-    return{exId:e.exId,name:e.name||info.n,target:dose(e,n),m:e.m||"",tip:[rirTxt(rir),inAdapt(r,w)&&!info.t&&e.m!=="tempo"?"Descente en 3 s, sans à-coups":"",methodNote(e)].filter(Boolean).join(" · "),rest:e.rest??90,note:e.note||"",sug:suggest(e.exId,mainTarget(e,n),r.program)||(inAdapt(r,w)&&isLoaded(e.exId)?{kg:0,txt:"Charge légère : tu pourrais la soulever environ 20 fois"}:null),cal:calFor(r,e,mainTarget(e,n),rir,w),sets:scheme(e,n).map(x=>({kg:"",reps:"",done:false,t:x.t,f:x.f,tag:x.tag||"",...(x.pre!=null?{pre:x.pre}:{})}))}}):[]};
+    return{exId:e.exId,name:e.name||info.n,target:dose(e,n),m:e.m||"",tip:[rirTxt(rir),inAdapt(r,w)&&!info.t&&e.m!=="tempo"?"Descente en 3 s, sans à-coups":"",methodNote(e)].filter(Boolean).join(" · "),rest:e.rest??90,note:e.note||"",sug:suggest(e.exId,mainTarget(e,n),r.program)||(e.exId==="tractions-ass"?{kg:0,txt:`Ici le poids affiché t'aide : plus il est haut, plus c'est facile. Commence avec assez d'aide pour faire ${inAdapt(r,w)?"environ 20 reps":"3 reps de plus que l'objectif"}`}:inAdapt(r,w)&&isLoaded(e.exId)?{kg:0,txt:"Charge légère : tu pourrais la soulever environ 20 fois"}:null),cal:calFor(r,e,mainTarget(e,n),rir,w),sets:scheme(e,n).map(x=>({kg:"",reps:"",done:false,t:x.t,f:x.f,tag:x.tag||"",...(x.pre!=null?{pre:x.pre}:{})}))}}):[]};
   saveActive();S.woOpen=true;S.confirm=null;S.sheet=null;S.prevSheet=null;renderAll();
 }
 function openFinish(){
