@@ -1409,13 +1409,13 @@ function palierCard(){
 }
 const palierGrid=()=>{const T=tierOf(totalKg(),sessN());return`<div class="pals">${TIERS.map((t,i)=>`<div>${plateSvg(i,{off:i>T.i,pct:i===T.i?T.pct:null})}<b>${t[1]}</b>${tons(t[0])}${t[5]?`<br>${t[5]} séances`:""}</div>`).join("")}</div>`};
 /* ---------- Fin de séance : ce que tu as soulevé, comparé à quelque chose de connu ----------
-   Images (objets.webp) : Fluent Emoji 3D, licence MIT.
+   Images (objets-2.webp) : Fluent Emoji 3D, sauf le tricératops, le stégosaure, l'ankylosaure et le vélociraptor, dessinés pour CoachingF, licence MIT.
    Copyright (c) Microsoft Corporation.
    Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
    The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 /* [image, poids moyen en kg, au singulier (vide = petit objet, montré en tas), au pluriel] : ordres de grandeur.
-   Le rang dans la liste est la place dans objets.webp, 8 par ligne. */
+   Le rang dans la liste est la place dans objets-2.webp, 8 par ligne. */
 const THINGS=[
  ["🐼",100,"un panda","pandas"],
  ["🛵",110,"un scooter","scooters"],
@@ -1478,9 +1478,16 @@ const THINGS=[
  ["🐧",30,"","manchots empereurs"],
  ["🚽",35,"","cuvettes de WC"],
  ["🧀",40,"","meules de comté"],
- ["🦘",60,"","kangourous"]];
+ ["🦘",60,"","kangourous"],
+ ["🦖",7000,"un tricératops","tricératops"],
+ ["🦕",5000,"un stégosaure","stégosaures"],
+ ["🦕",6000,"un ankylosaure","ankylosaures"],
+ ["🦖",15,"","vélociraptors"],
+ ["🦖",2000,"un allosaure","allosaures"],
+ ["🦕",35000,"un brachiosaure","brachiosaures"],
+ ["🦕",70000,"un argentinosaure, le plus lourd des dinosaures","argentinosaures"]];
 let thingSheet=null;
-function thingImg(){if(!thingSheet){thingSheet=new Image();thingSheet.onerror=()=>{thingSheet=null};thingSheet.src="objets.webp"}return thingSheet}
+function thingImg(){if(!thingSheet){thingSheet=new Image();thingSheet.onerror=()=>{thingSheet=null};thingSheet.src="objets-2.webp"}return thingSheet}
 const twoDigits=n=>{const p=Math.pow(10,Math.max(0,Math.floor(Math.log10(n))-1));return Math.round(n/p)*p};
 /* Un gros objet (1 à 4, à moins de 12 % du total) ou un tas de petits, en évitant les derniers montrés */
 function pickThing(kg,seen,r1,r2){
@@ -1488,7 +1495,8 @@ function pickThing(kg,seen,r1,r2){
   THINGS.forEach(([,w,one],id)=>{
     if(!one){const n=twoDigits(kg/w);if(n>=15&&n<1e5)pile.push({id,n,r:kg/(n*w)});return}
     let best=null;for(let n=1;n<=4;n++){const r=kg/(n*w),e=Math.abs(r-1)+(n-1)*.02;if(Math.abs(r-1)<=.12&&(!best||e<best.e))best={id,n,r,e}}if(best)big.push(best)});
-  const fresh=L=>L.filter(x=>!seen.includes(x.id)),B=fresh(big),P=fresh(pile);
+  const fresh=L=>L.filter(x=>!seen.includes(x.id)),B=fresh(big),P=fresh(pile),dino=[...B,...P].filter(x=>/🦖|🦕/u.test(THINGS[x.id][0]));
+  if(dino.length&&a>=.8)return at(dino);
   if(B.length&&(a>=.45||!P.length))return at(B);if(P.length)return at(P);return at(big.length?big:pile);
 }
 function thingTxt(c){const [,,one,many]=THINGS[c.id];return[c.r<.96?"Presque le poids":c.r>1.04?"Un peu plus que le poids":"Le poids",c.n===1?"d'"+one:`de ${c.n.toLocaleString("fr-FR")} ${many}`]}
