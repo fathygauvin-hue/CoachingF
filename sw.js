@@ -1,8 +1,8 @@
 /* Copie hors ligne de la page : réseau d'abord, copie locale si le réseau manque.
    Aucune donnée d'entraînement ne passe par ici. */
-const CACHE = 'coachingf-v4';
+const CACHE = 'coachingf-v5';
 const PAGE = './';
-const POLICES = ['sofia-titres.woff2', 'sofia-texte.woff2', 'objets-2.webp'];
+const POLICES = ['sofia-titres.woff2', 'sofia-texte.woff2', 'objets-3.webp'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
