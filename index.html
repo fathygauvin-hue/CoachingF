@@ -193,6 +193,7 @@ textarea{min-height:64px;resize:vertical}
 .opt i{flex:none;width:24px;height:24px;color:var(--accent);visibility:hidden}
 .opt[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--accent)}
 .opt[aria-pressed="true"] i{visibility:visible}
+.opt .fwhy{color:var(--ink);margin-top:8px}
 .rec{font-style:normal;font-size:13px;color:var(--accent);white-space:nowrap}
 .sub-opts{display:flex;flex-direction:column;gap:10px;padding:2px 0 6px 16px}
 .sub-opts label{display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--muted)}
@@ -670,7 +671,7 @@ const GOALS={
 const LEVELS={deb:{n:"Débutant",d:"Moins d'un an de pratique régulière.",b:3,i:2},inter:{n:"Intermédiaire",d:"1 à 3 ans, technique maîtrisée.",b:3,i:3},av:{n:"Avancé",d:"Plus de 3 ans, tu gères bien l'effort.",b:4,i:3}};
 const ZONES={cheville:["Cheville","Sans squat, presse, fentes ni mollets."],genou:["Genou","Sans squat ni fentes."],epaule:["Épaule","Sans développé à la barre ni dips."],dos:["Bas du dos","Sans soulevé de terre, squat barre ni rowing barre."],poignet:["Poignet","Sans barre droite ni pompes."]};
 const AVOID={cheville:["squat","hack","goblet","bulgare","fentes","squat-pdc","presse","mollets","mollets-assis","mollets-presse","mollets-pdc","rdl-barre","rdl-halt","hipthrust-barre","pompes","pompes-pike","planche","legcurl-sol","course"],genou:["squat","hack","bulgare","fentes","goblet","squat-pdc"],epaule:["dc-barre","dci-barre","dm-barre","dips","dips-barres","dips-banc","triceps-nuque","triceps-sac","pullover-halt","pompes-pike"],dos:["rdl-barre","rdl-halt","squat","rowing-barre","rowing-sac","superman","sdt"],poignet:["dc-barre","dci-barre","dm-barre","barre-front","pompes","pompes-genoux","pompes-pike","dips-banc","curl-barre"]};
-const STEPS=["freq","format","method","goal","level","rir","time","eq","prio","zones","days","recap"];
+const STEPS=["freq","goal","level","format","method","rir","time","eq","prio","zones","days","recap"];
 /* ---------- Profil : ce que la personne dit d'elle ---------- */
 const PF=["who","aim","focus","why","body","past","now","job","rest","sport","avail","place","dislike","block","health","sum"];
 const PF_NEXT=["freq","format","method","rir","days","recap"];
@@ -720,8 +721,8 @@ function advise(m){
   const method=m.time<=30||(busy&&!lost&&m.time<=45)?"super":m.past!=="deb"&&!stop&&!tired&&!lost&&!hurt&&(m.block.includes("ennui")||m.block.includes("resultats")||goal==="force")?"topback":"classic";
   const light=tired||stop;
   why.push([`${freq} séance${freq>1?"s":""} de ${m.time} min maximum`,freq===n&&n<want?`Tous tes jours disponibles.`:stop?"Assez pour relancer la machine sans t'épuiser.":tired?`Moins de séances, parce que ${cause} pèse${list.length>1?"nt":""} sur ta récupération.`:busy?"Peu de séances, pour que tu puisses t'y tenir.":much?"De la place pour ton sport et ta récupération.":"Le bon rythme pour ton niveau."]);
-  const format=adviseFormat(m,freq,legs),f=FORMATS[freq].find(x=>x.id===format);
-  why.push([f.n,m.past==="deb"||stop?freq<=3?"Tout le corps à chaque séance : tu répètes les mouvements et tu les apprends vite.":f.d:legs&&freq>=4?"Un seul jour de jambes, tes jambes travaillent déjà avec ton sport.":f.d]);
+  const [format,fwhy]=profRec(m,freq,{young,legs,light}),f=FORMATS[freq].find(x=>x.id===format);
+  why.push([f.n,fwhy]);
   why.push([METH[method].n,method==="super"?"Deux exercices enchaînés, pour gagner du temps.":method==="topback"?(m.block.includes("resultats")?"Une série lourde à battre à chaque séance : tu vois tes progrès.":goal==="force"?"Une série lourde pour la force, puis du volume plus léger.":"Une série lourde puis des séries plus légères, pour casser la routine."):"Simple à suivre : tu ajoutes du poids quand tu réussis toutes tes reps."]);
   why.push([`${rir} rep${rir>1?"s":""} en réserve par série`,rir===3?"Tu gardes de la marge pour bien exécuter et récupérer.":rir===1?"Tu as l'expérience et la récupération pour forcer.":"Assez dur pour progresser, sans aller à l'échec."]);
   if(lost)why.push(["Un plan clair",m.place==="salle"?"Une méthode simple et des machines guidées d'abord. L'appli te dit quoi faire à chaque série.":"Une méthode simple. L'appli te dit quoi faire à chaque série."]);
@@ -735,11 +736,51 @@ function advise(m){
   if(m.zones.length)why.push(["Zones protégées",m.zones.map(k=>ZONES[k][0]).join(", ")+"."]);
   return{freq,format,method,rir,goal,light,legs,lost,why,young,age};
 }
-function adviseFormat(m,freq,legs){
-  const ids=FORMATS[freq].map(f=>f.id),stop=m.now==="non"||m.aim==="reprise";
-  const id=m.past==="deb"||stop?{2:"fb2",3:"fb3"}[freq]:legs?{4:"pplu",5:"pplpp"}[freq]:null;
-  return ids.includes(id)?id:FORMATS[freq].find(f=>f.rec).id;
+/* Ce que contient chaque séance, en mots simples */
+const PLAIN={full:"tout le corps",push:"pecs, épaules, triceps",pull:"dos, biceps",legs:"jambes",upper:"haut du corps",lower:"bas du corps",pushl:"pecs, épaules, triceps, cuisses",pulll:"dos, biceps, arrière des cuisses",torse:"pecs, dos, épaules",limbs:"jambes, bras",chesttri:"pecs, triceps",backbi:"dos, biceps",sharms:"épaules, bras",chest:"pecs",back:"dos",shoulders:"épaules",arms:"bras",chestback:"pecs, dos",weak:"points faibles"};
+/* À qui convient chaque format : [0 tous niveaux, 1 un peu d'expérience, 2 confirmé, pourquoi le choisir] */
+const FIT={fb1:[0,"Quand tu n'as qu'un jour."],fb2:[0,"Chaque muscle travaille 2 fois."],ul1:[0,"Plus d'exercices par muscle, une fois par semaine."],pp1:[1,"Pour séparer pecs et dos."],
+ ppl1:[1,"Plus d'exercices par muscle, une fois par semaine."],fb3:[0,"Chaque muscle travaille 3 fois. Rater une séance n'est pas grave."],ulf:[1,"Chaque muscle travaille 2 fois."],ulu:[1,"Pour insister sur le haut du corps."],lul:[1,"Pour insister sur les jambes et les fessiers."],tml:[1,"Le partage classique des salles, sans développé épaules."],
+ ul2:[0,"Chaque muscle travaille 2 fois, avec du repos entre les deux."],pplf:[1,"Pecs et dos séparés, plus un rappel complet."],pplu:[1,"Un seul jour de jambes."],phul:[1,"2 séances lourdes, 2 plus légères."],pp2:[1,"Pas de grosse séance de jambes."],tm2:[1,"Plus de place pour les bras."],split4:[1,"Beaucoup d'exercices par muscle, une fois par semaine."],fb4:[1,"Peu de séries par muscle, mais souvent."],
+ pplul:[1,"Chaque muscle travaille 2 fois."],ulppl:[1,"Le même équilibre, dans un autre ordre."],bro:[2,"Un muscle par jour, une fois par semaine."],phat:[2,"2 séances lourdes, 3 plus légères."],ul2a:[1,"Pour insister sur les bras."],pplpp:[1,"Un seul jour de jambes."],fb5:[2,"Peu de séries par muscle, mais très souvent."],
+ ppl2:[1,"Chaque muscle travaille 2 fois."],arnold:[2,"Pecs et dos dans la même séance."],pplarn:[2,"Pour varier d'une moitié de semaine à l'autre."],ul3:[1,"Chaque muscle travaille 3 fois."],brow:[2,"Un muscle par jour, plus un rappel."],
+ ppl2w:[1,"La 7e séance reste légère."],arnw:[2,"La 7e séance reste légère."],ul3w:[1,"La 7e séance reste légère."]};
+const FIT_L=["Tous niveaux","Avec un peu d'expérience","Pour confirmés"];
+function planOf(f){const n=new Map();f.s.forEach(t=>n.set(PLAIN[t],(n.get(PLAIN[t])||0)+1));return[...n].map(([t,k])=>t.replace(/^./,c=>c.toUpperCase())+(k>1?" × "+k:"")).join(" · ")}
+/* Le format conseillé et sa raison. o : freq, level, aim (muscle, gras, force, sante, sport, reprise), stop, legs, light, prio */
+function recFormat(o){
+  const n=o.freq,deb=o.level==="deb",heavy=o.aim==="force"&&!deb&&!o.stop&&!o.light,low=o.prio.some(g=>g==="Jambes"||g==="Fessiers"),
+   much=`${n} séances, c'est beaucoup ${deb?"pour débuter":"pour une reprise"}. Ce format répartit bien l'effort, mais 3 séances suffisent pour progresser.`;
+  if(n===1)return["fb1","Avec une seule séance, autant faire travailler tout le corps."];
+  if(n===2)return["fb2",(deb?"Tu débutes : ":o.stop?"Tu reprends : ":"")+"avec 2 séances, tout le corps à chaque fois permet à chaque muscle de travailler 2 fois."];
+  if(n===3){
+    if(o.stop)return["fb3","Tu reprends : tout le corps à chaque séance, sans trop en demander d'un coup au même muscle."];
+    if(deb)return["fb3","Tu débutes : chaque muscle travaille 3 fois par semaine, et tu apprends vite les mouvements."];
+    if(low&&!o.legs)return["lul","Tu veux insister sur le bas du corps : deux séances lui sont réservées."];
+    if(o.legs&&!low)return["ulu","Ton sport fait déjà travailler tes jambes : un seul jour pour elles, deux pour le haut du corps."];
+    if(o.aim==="force")return["fb3","Pour la force, tu répètes les grands mouvements plusieurs fois par semaine."];
+    if(o.aim==="gras")return["fb3","Tu veux perdre du gras : chaque muscle travaille souvent, pour le garder pendant ta perte de poids."];
+    if(o.aim==="sante")return["fb3","Pour rester en forme : tout le corps à chaque séance, et si tu en rates une, aucun muscle n'est oublié."];
+    if(o.aim==="sport")return["fb3","En complément de ton sport : tout le corps à chaque séance, sans épuiser un muscle avant ton entraînement."];
+    return["ppl1","Tu as de l'expérience et tu veux du muscle : chaque séance vise peu de muscles, avec plus d'exercices pour chacun."];
+  }
+  if(n===4){
+    if(deb||o.stop)return["ul2",`${deb?"Tu débutes":"Tu reprends"} : haut et bas du corps en alternance, simple à suivre, avec du repos entre deux séances du même muscle.`];
+    if(o.legs&&!low)return["pplu","Ton sport fait déjà travailler tes jambes : elles n'ont qu'un seul jour."];
+    if(heavy)return["phul","Tu veux devenir plus fort : 2 séances lourdes pour la force, puis 2 plus légères pour le muscle."];
+    return["ul2",({gras:"Tu veux perdre du gras : ",muscle:"Tu veux du muscle : "}[o.aim]||"")+"chaque muscle travaille 2 fois par semaine, avec du repos entre les deux."];
+  }
+  if(deb||o.stop)return[FORMATS[n].find(f=>f.rec).id,much];
+  if(n===5){
+    if(o.legs&&!low)return["pplpp","Ton sport fait déjà travailler tes jambes : un seul jour pour elles, quatre pour le haut du corps."];
+    if(heavy&&o.level==="av")return["phat","Tu es avancé et tu veux devenir plus fort : 2 séances lourdes, puis 3 pour le muscle."];
+    if(o.prio.includes("Bras"))return["ul2a","Tu veux plus de bras : une séance entière leur est réservée."];
+    return["pplul","Avec 5 séances, chaque muscle travaille 2 fois sans allonger les séances."];
+  }
+  return[FORMATS[n].find(f=>f.rec).id,"Chaque muscle travaille 2 fois, avec plusieurs jours de repos entre les deux."];
 }
+const profRec=(m,freq,a)=>recFormat({freq,level:m.past,aim:a.young&&m.aim==="force"?"sante":m.aim,stop:m.now==="non"||m.aim==="reprise",legs:a.legs,light:a.light||m.block.includes("douleur"),prio:m.prio});
+const wizRec=z=>z.me?profRec(z.me,z.freq,advise(z.me)):recFormat({freq:z.freq,level:z.level,aim:{seche:"gras",endu:"sante",mixte:"force"}[z.goal]||z.goal,stop:z.goal==="reprise",legs:false,light:false,prio:z.prio});
 /* Reporte le profil dans l'assistant */
 function useProfile(z){
   const m=z.me,a=advise(m);
@@ -973,7 +1014,9 @@ async function meNext(){
   z.step++;if(stepOf(z)==="body")z.askAge=!num(z.me.age);renderWiz();
   if(stepOf(z)==="sum"&&S.db)try{await saveCfg({me:JSON.parse(JSON.stringify(z.me))})}catch(e){}
 }
-function meGo(step){const z=S.wiz;useProfile(z);z.phase="wiz";z.step=step;renderWiz()}
+function meGo(step,quick){const z=S.wiz;useProfile(z);z.fmtOwn=false;z.quick=quick||"";z.phase="wiz";z.step=step;renderWiz()}
+/* choix du format seul : du bilan ou du programme, puis retour direct au programme */
+function wizQuick(){const z=S.wiz;z.quick="";z.out=null;z.step=flow(z).length-1;renderWiz()}
 function wizBody(z){
   const s=stepOf(z),pl=curPlan(),R=z.me&&z.phase!=="me"?advise(z.me):null,YOU='<em class="rec">Pour toi</em>';
   if(z.phase==="me")return meBody(z,s);
@@ -981,13 +1024,17 @@ function wizBody(z){
     `<div class="nums">${[1,2,3,4,5,6,7].map(n=>`<button data-act="wz" data-k="freq" data-v="${n}" aria-pressed="${z.freq===n}">${n}</button>`).join("")}</div>
      ${z.freq>=6?info("","À 6 ou 7 séances, la récupération devient le point faible. Garde des séances courtes."):""}
      <button class="btn ghost wide" data-act="wzmanual">Créer une seule routine à la main</button>`];
-  if(s==="format")return["Quel format ?",`Formats adaptés à ${z.freq} séance${z.freq>1?"s":""} par semaine.`,
-    FORMATS[z.freq].map(f=>opt("format",f.id,f.n,f.d,z.format===f.id,R?(f.id===adviseFormat(z.me,z.freq,R.legs)?YOU:""):f.rec?REC:"")).join("")];
+  if(s==="format"){
+    const [id,because]=wizRec(z),L=z.me?z.me.past:z.level,lv={deb:0,inter:1,av:2}[L]||0,F=FORMATS[z.freq],rec=F.find(f=>f.id===id);
+    const rest=F.filter(f=>f!==rec).map((f,i)=>[f,Math.max(0,FIT[f.id][0]-lv),i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(x=>x[0]);
+    return["Comment répartir tes séances ?",`${z.freq} séance${z.freq>1?"s":""} par semaine. On te conseille un format, mais c'est toi qui choisis.`,
+     `<h3>Conseillé pour toi</h3>`+opt("format",rec.id,rec.n,planOf(rec),z.format===rec.id).replace("</small></span>",`</small><small class="fwhy">${nb(esc(because))}</small></span>`)+
+     (rest.length?`<h3 style="margin-top:10px">Autres formats</h3>`+rest.map(f=>opt("format",f.id,f.n,planOf(f),z.format===f.id).replace("</small></span>",`</small><small>${nb(esc(FIT_L[FIT[f.id][0]]+". "+FIT[f.id][1]))}</small></span>`)).join(""):"")];
+  }
   if(s==="method")return["Comment veux-tu t'entraîner ?","La méthode change les séries, les charges proposées et les repos.",
-    METHODS.map(m=>opt("method",m.id,m.n,m.d,z.method===m.id,R&&R.method===m.id?YOU:"")+(z.method===m.id?wizMethodOpts(z,m):"")).join("")];
+    METHODS.map(m=>opt("method",m.id,m.n,m.d,z.method===m.id,R&&R.method===m.id?YOU:"")+(z.method===m.id?wizMethodOpts(z,m)+(m.hard&&z.level==="deb"?info("Méthode intense","Pour débuter, « Classique » ou « Tempo » suffisent largement, avec moins de fatigue."):""):"")).join("")];
   if(s==="goal")return["Quel est ton objectif ?","Il fixe les reps et les temps de repos.",Object.entries(GOALS).map(([k,g])=>opt("goal",k,g.n,`${g.d} Exercices de base en ${g.b} reps.`,z.goal===k)).join("")];
-  if(s==="level")return["Quel est ton niveau ?","Il fixe le nombre de séries.",Object.entries(LEVELS).map(([k,l])=>opt("level",k,l.n,l.d,z.level===k)).join("")+
-    (METH[z.method].hard&&z.level==="deb"?info(METH[z.method].n+" est une méthode intense","Pour débuter, « Classique » ou « Tempo » suffisent largement, avec moins de fatigue. Tu peux revenir en arrière pour changer."):"")];
+  if(s==="level")return["Quel est ton niveau ?","Il fixe le nombre de séries.",Object.entries(LEVELS).map(([k,l])=>opt("level",k,l.n,l.d,z.level===k)).join("")];
   if(s==="rir"){const rec=R?R.rir:z.goal==="reprise"||z.level==="deb"?3:2;return["Quelle intensité ?","RIR : les reps que tu pourrais encore faire en fin de série.",
     [[4,"Facile","4 reps en réserve. Pour reprendre ou apprendre un mouvement."],[3,"Modérée","3 reps en réserve."],[2,"Soutenue","2 reps en réserve."],[1,"Difficile","1 rep en réserve."],[0,"À l'échec","Dernière série de chaque exercice jusqu'à l'échec."]].map(([v,n,d])=>opt("rir",v,`${n} · RIR ${v}`,d,z.rir===v,v===rec?(R?YOU:REC):"")).join("")]}
   if(s==="time")return["Combien de temps par séance ?","Échauffement compris. La durée fixe le nombre d'exercices.",[[30,"Séance courte, l'essentiel"],[45,"Bases et un peu d'isolation"],[60,"Séance complète"],[75,"Plus d'isolation"],[90,"Volume maximal"]].map(([v,d])=>opt("time",v,v+" min",d,z.time===v)).join("")];
@@ -1017,7 +1064,7 @@ function wizBody(z){
    (clash.length?info("Jambes deux jours de suite",`${clash.map(([a,b])=>DAYS_LONG[a]+" et "+DAYS_LONG[b]).join(", ")}. Laisse un jour entre les deux si tu peux.`,1):"")+
    o.list.map((r,i)=>`<div class="card"><div class="row between"><h3>${esc(r.name)}</h3><span class="muted small">${DAYS_LONG[order[i]]} · ${estMin(r,2)} min</span></div>
      <div class="wzx">${r.ex.map((e,j)=>`<div><button data-act="wzswap" data-i="${i}" data-j="${j}" aria-label="Remplacer ${esc(e.name)}"><b>${esc(e.name)}</b><small>${esc(dose(e,e.sets))} · repos ${e.rest?clock(e.rest*1000):"aucun"}${e.ss?" · superset "+e.ss:""}${e.m==="tempo"?" · tempo "+e.tempo:""}</small></button><button class="icon-btn" data-act="wzdel" data-i="${i}" data-j="${j}" aria-label="Retirer ${esc(e.name)}" ${r.ex.length<2?"disabled":""}>${ICON.x}</button></div>`).join("")}</div></div>`).join("")+
-   `<p class="muted small">Touche un exercice pour le remplacer.</p>
+   `<p class="muted small">Touche un exercice pour le remplacer.</p><button class="btn ghost wide" data-act="wzfmt">Changer de format</button>
    <div class="card"><h3>Séries par muscle et par semaine</h3>${PRIOS.filter(m=>v[m]).map(m=>`<div class="vol"><span>${pm.has(m)?`<b>${m}</b>`:m}</span><i><u style="width:${Math.round(v[m]/max*100)}%${pm.size&&!pm.has(m)?";opacity:.45":""}"></u></i><b>${v[m]}</b></div>`).join("")}<p class="muted small">${pm.size?"Tes zones prioritaires sont en couleur pleine. ":""}Repère courant pour prendre du muscle : 10 à 20 séries. Triceps, biceps et épaules travaillent aussi pendant les développés et les tirages.</p></div>
    ${S.routines.length?opt("activate","1","En faire mon programme","Remplace tes jours d'entraînement actuels. Tes anciennes routines et ton historique restent.",z.activate)+
    opt("activate","0","Ajouter seulement aux routines","Tes jours actuels ne changent pas.",!z.activate):""}`];
@@ -1034,6 +1081,7 @@ function renderWiz(){
   const el=document.getElementById("wiz"),z=S.wiz;
   if(!z||!S.wizOpen){el.innerHTML="";return}
   const F=flow(z),s=F[z.step],me=z.phase==="me";
+  if(s==="format"&&(!z.fmtOwn||!wizFormat(z))){z.format=wizRec(z)[0];z.fmtOwn=false}
   if(s==="days"||s==="recap"){if(!z.days)z.days=bestDays(z.freq,z.me&&z.me.avail);if(!z.start)z.start=nextMonday()}
   if(s==="recap"&&!z.out)z.out=buildProgram(z);
   saveWiz();
@@ -1041,10 +1089,10 @@ function renderWiz(){
   const [q,sub,body]=wizBody(z),last=s==="recap",skip=(["focus","prio"].includes(s)&&!(me?z.me:z).prio.length)||(me&&((s==="body"&&!z.me.sex&&!z.me.height&&!z.me.weight)||(s==="sport"&&!z.me.sport.length)||(s==="dislike"&&!z.me.dislike.length)||(s==="block"&&!z.me.block.length)||(s==="health"&&!z.me.zones.length)));
   el.innerHTML=`<div class="wo wiz" data-step="${key}" role="dialog" aria-label="Créer un programme"><div class="wo-head"><div class="wrap">
     <button class="icon-btn" data-act="wzback" aria-label="Étape précédente" ${z.step||(!me&&z.me)?"":"disabled"}>${ICON.back}</button>
-    <div class="ttl"><span>${me?(s==="sum"?"Ton bilan":`Toi · ${z.step+1} sur ${F.length-1}`):`${z.me?"Réglages":"Étape"} ${z.step+1} sur ${F.length}`}</span></div>
+    <div class="ttl"><span>${me?(s==="sum"?"Ton bilan":`Toi · ${z.step+1} sur ${F.length-1}`):s==="format"&&z.quick?"Ton format":`${z.me?"Réglages":"Étape"} ${z.step+1} sur ${F.length}`}</span></div>
     <button class="icon-btn" data-act="wzclose" aria-label="Fermer">${ICON.x}</button></div><div class="wbar"><u style="width:${(z.step+1)/F.length*100}%"></u></div></div>
     <div class="wrap wiz-body"><h2>${nb(esc(q))}</h2><p class="muted">${nb(esc(sub))}</p>${body}</div>
-    <div class="wiz-foot"><div class="wrap"><button class="btn wide" data-act="${last?"wzsave":s==="sum"?"mego":"wznext"}" ${wizReady(z)&&!z.saving?"":"disabled"}>${last?(z.saving?"Enregistrement…":"Enregistrer le programme"):s==="sum"?"Voir mon programme":skip?"Passer":"Continuer"}</button></div></div></div>`;
+    <div class="wiz-foot"><div class="wrap"><button class="btn wide" data-act="${last?"wzsave":s==="sum"?"mego":"wznext"}" ${wizReady(z)&&!z.saving?"":"disabled"}>${last?(z.saving?"Enregistrement…":"Enregistrer le programme"):s==="sum"?"Choisir mon format":s==="format"&&z.quick?"Voir mon programme":skip?"Passer":"Continuer"}</button></div></div></div>`;
   if(same)el.firstElementChild.scrollTop=y;
 }
 function wizSet(k,v){
@@ -1055,9 +1103,10 @@ function wizSet(k,v){
   else if(k==="cycle"||k==="activate")z[k]=v==="1";
   else if(["freq","time","rir","cut"].includes(k)){
     z[k]=+v;auto=k==="time"||(k==="freq"&&+v<6)||k==="rir";
-    if(k==="freq"){if(!wizFormat(z))z.format=null;z.days=null}
-  }else{z[k]=v;if(k==="method")z.scope=null;auto=["format","goal"].includes(k)||(k==="level"&&!(v==="deb"&&METH[z.method].hard))}
+    if(k==="freq"){z.fmtOwn=false;z.days=null}
+  }else{z[k]=v;if(k==="method")z.scope=null;if(k==="format")z.fmtOwn=true;auto=["format","goal","level"].includes(k)}
   if(k!=="activate")z.out=null;
+  if(auto&&k==="format"&&z.quick)return wizQuick();
   if(auto)z.step++;
   renderWiz();
 }
@@ -1604,17 +1653,18 @@ document.addEventListener("click",async ev=>{
   case"delwo":try{await S.db.collection("workouts").doc(b.dataset.id).delete();S.sheet=null;S.confirm=null;renderSheet();toast("Séance supprimée")}catch(e){toast("Suppression impossible, réessaie")}break;
   case"closesheet":if(S.sheet&&["picker","exdetail","wodetail"].includes(S.sheet.type)&&S.prevSheet){S.sheet=S.prevSheet;S.prevSheet=null}else S.sheet=null;S.confirm=null;renderSheet();break;
   case"saveworkout":saveWorkout();break;
-  case"wzopen":if(!S.wiz)S.wiz=newWizard();S.wizOpen=true;renderWiz();break;
+  case"wzopen":if(!S.wiz)S.wiz=newWizard();else if(S.wiz.phase!=="me"&&!S.wiz.me){const w=S.wiz,i=STEPS.slice(0,w.step).findIndex((_,i)=>STEPS[i]!=="days"&&!wizReady({...w,step:i}));if(i>=0)w.step=i}S.wizOpen=true;renderWiz();break;
   case"wz":wizSet(b.dataset.k,b.dataset.v);break;
-  case"wznext":if(S.wiz.phase==="me"){meNext();break}if(wizReady(S.wiz)&&S.wiz.step<flow(S.wiz).length-1){S.wiz.step++;renderWiz()}break;
+  case"wznext":if(S.wiz.phase==="me"){meNext();break}if(S.wiz.quick&&stepOf(S.wiz)==="format"){wizQuick();break}if(wizReady(S.wiz)&&S.wiz.step<flow(S.wiz).length-1){S.wiz.step++;renderWiz()}break;
   case"me":meSet(b.dataset.k,b.dataset.v);break;
-  case"mego":meGo(PF_NEXT.length-1);break;
+  case"mego":meGo(PF_NEXT.indexOf("format"),"sum");break;
+  case"wzfmt":S.wiz.quick="recap";S.wiz.step=flow(S.wiz).indexOf("format");renderWiz();break;
   case"metune":meGo(0);break;
   case"meedit":S.wiz.step=0;renderWiz();break;
   case"meskip":Object.assign(S.wiz,{phase:"wiz",me:null,step:0});renderWiz();break;
   case"mebody":S.wiz={...newWizard(),step:PF.indexOf("body")};S.wiz.askAge=!num(S.wiz.me.age);S.wizOpen=true;renderWiz();break;
   case"meopen":S.wiz={...newWizard(),step:0};S.wizOpen=true;renderWiz();break;
-  case"wzback":{const z=S.wiz;if(z.step)z.step--;else if(z.phase!=="me"&&z.me){z.phase="me";z.step=PF.length-1}renderWiz();break}
+  case"wzback":{const z=S.wiz,q=z.quick;if(q&&stepOf(z)==="format"){if(q==="recap"){wizQuick();break}z.quick="";z.phase="me";z.step=PF.length-1}else if(z.step)z.step--;else if(z.phase!=="me"&&z.me){z.phase="me";z.step=PF.length-1}renderWiz();break}
   case"wzclose":if(!S.wiz.freq&&!(S.wiz.phase==="me"&&S.wiz.step&&stepOf(S.wiz)!=="sum")){S.wiz=null;saveWiz()}S.wizOpen=false;renderWiz();renderMain();break;
   case"wzmanual":S.wiz=null;saveWiz();S.wizOpen=false;renderWiz();S.confirm=null;S.sheet={type:"editor",data:{id:null,name:"",program:false,order:S.routines.length+1,ex:[]}};renderSheet();renderMain();break;
   case"wzswap":wizSwap(+b.dataset.i,+b.dataset.j);break;
