@@ -1,8 +1,8 @@
 /* Copie hors ligne de la page : réseau d'abord, copie locale si le réseau manque.
    Aucune donnée d'entraînement ne passe par ici. */
-const CACHE = 'coachingf-v2';
+const CACHE = 'coachingf-v3';
 const PAGE = './';
-const POLICES = ['sofia-titres.woff2', 'sofia-texte.woff2'];
+const POLICES = ['sofia-titres.woff2', 'sofia-texte.woff2', 'objets.webp'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -14,7 +14,7 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
-  /* polices : copie locale d'abord */
+  /* polices et images : copie locale d'abord */
   if (POLICES.some(p => e.request.url.endsWith('/' + p))) { e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))); return; }
   if (e.request.mode !== 'navigate' || !e.request.url.startsWith(self.registration.scope)) return;
   e.respondWith(fetch(e.request, {cache: 'no-cache'}).then(r => {
