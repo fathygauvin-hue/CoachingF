@@ -378,6 +378,17 @@ const LIB=[
  {id:"pompes-pike",n:"Pompes piquées",g:"Épaules"},
  {id:"dips-banc",n:"Dips sur banc",g:"Bras"},
  {id:"planche",n:"Planche",g:"Abdos",t:1},
+ {id:"tractions-neg",n:"Tractions négatives",g:"Dos",note:"Monte à l'aide d'une chaise, puis descends en 4 à 5 secondes"},
+ {id:"pullover-halt",n:"Pullover haltère au sol",g:"Dos",note:"Allongé sur le dos, bras presque tendus, descends l'haltère derrière la tête"},
+ {id:"rowing-sac",n:"Rowing sac à dos",g:"Dos",note:"Remplis le sac de livres ou de bouteilles. Buste penché, dos plat, tire vers le nombril"},
+ {id:"rowing-sac-uni",n:"Rowing sac à dos un bras",g:"Dos",note:"Une main en appui sur une chaise stable, tire le sac vers la hanche"},
+ {id:"tirage-sol",n:"Tirage au sol sur le ventre",g:"Dos",note:"Bras tendus devant toi, ramène les coudes vers les côtes en serrant le dos"},
+ {id:"superman",n:"Superman au sol",g:"Dos",note:"Sur le ventre, décolle les bras et les jambes, tiens 2 secondes en haut"},
+ {id:"dev-sac",n:"Développé épaules sac à dos",g:"Épaules",note:"Assis ou debout, pousse le sac au-dessus de la tête sans cambrer"},
+ {id:"elevlat-eau",n:"Élévations latérales avec bouteilles d'eau",g:"Épaules",note:"Une bouteille pleine dans chaque main, monte à hauteur d'épaule"},
+ {id:"oiseau-sol",n:"Oiseau au sol sur le ventre",g:"Épaules",note:"Bras en croix, décolle les mains du sol en serrant les omoplates"},
+ {id:"curl-sac",n:"Curl biceps sac à dos",g:"Bras",note:"Tiens le sac par les bretelles, coudes collés au corps"},
+ {id:"triceps-sac",n:"Extension triceps sac à dos",g:"Bras",note:"Sac derrière la tête, coudes vers le haut, tends les bras"},
  {id:"velo",n:"Vélo d'appartement",g:"Cardio",t:1},
  {id:"rameur",n:"Rameur",g:"Cardio",t:1},
  {id:"course",n:"Course sur tapis",g:"Cardio",t:1}
@@ -544,20 +555,25 @@ function rirFor(r,w){
 const rirTxt=x=>x==null?"":x===0?"RIR 0 : dernière série à l'échec":"RIR "+x+" : garde "+x+" rep"+(x>1?"s":"")+" en réserve";
 
 /* ---------- Assistant de création ---------- */
-const EQ={m:"Machines guidées",p:"Poulies",h:"Haltères",b:"Barre et rack",c:"Poids du corps"};
+const EQ={m:"Machines guidées",p:"Poulies",h:"Haltères",b:"Barre et rack",t:"Barre de traction",c:"Poids du corps"};
+/* Disponibilité selon le matériel, en plus des lettres de EQ :
+   g = salle seulement · k = haltère, hors salle · d = barre de traction, hors salle
+   s = sac à dos ou bouteilles, quand il n'y a aucune charge · r = au sol, seulement si rien d'autre ne convient */
+const inGym=z=>z.eq.includes("m")||z.eq.includes("p");
+const hasEq=(z,q)=>q==="g"?inGym(z):q==="k"?z.eq.includes("h")&&!inGym(z):q==="d"?z.eq.includes("t")&&!inGym(z):q==="s"?z.eq.every(x=>x==="c"||x==="t"):q==="r"?z.eq.includes("c"):z.eq.includes(q);
 /* mouvement : [exercice, matériel] par ordre de préférence */
 const POOL={
- pecH:[["dc-barre","b"],["dc-halt","h"],["dc-machine","m"],["dips-barres","c"],["pompes","c"],["pompes-genoux","c"]],
+ pecH:[["dc-barre","b"],["dc-halt","h"],["dc-machine","m"],["dips-barres","g"],["pompes","c"],["pompes-genoux","c"]],
  pecI:[["dci","h"],["dci-machine","m"],["dci-barre","b"]],
  pecF:[["pecdeck","m"],["ecarte-poulie","p"],["ecarte-halt","h"]],
- shP:[["devep","h"],["dev-machine","m"],["dm-barre","b"],["pompes-pike","c"]],
- shL:[["elevlat","h"],["elevlat-poulie","p"],["elevlat-machine","m"]],
- shR:[["facepull","p"],["oiseau","m"],["oiseau-halt","h"]],
- tri:[["triceps","p"],["triceps-nuque","p"],["dips","m"],["barre-front","b"],["triceps-halt","h"],["dips-banc","c"]],
- dosV:[["tractions","c"],["tirv","p"],["tractions-ass","m"]],
- dosH:[["rowing-barre","b"],["rowing","m"],["tirh","p"],["rowing-halt","h"],["rowing-inv","c"]],
- dosI:[["pullover","p"]],
- bi:[["curl","h"],["curl-pupitre","m"],["curl-poulie","p"],["curl-marteau","h"],["curl-barre","b"],["tractions-sup","c"]],
+ shP:[["devep","h"],["dev-machine","m"],["dm-barre","b"],["pompes-pike","c"],["dev-sac","s"]],
+ shL:[["elevlat","h"],["elevlat-poulie","p"],["elevlat-machine","m"],["elevlat-eau","s"]],
+ shR:[["facepull","p"],["oiseau","m"],["oiseau-halt","h"],["oiseau-sol","r"]],
+ tri:[["triceps","p"],["triceps-nuque","p"],["dips","m"],["barre-front","b"],["triceps-halt","h"],["dips-banc","c"],["triceps-sac","s"]],
+ dosV:[["tractions","t"],["tirv","p"],["tractions-ass","m"],["tractions-neg","d"],["pullover-halt","k"],["tirage-sol","r"]],
+ dosH:[["rowing-barre","b"],["rowing","m"],["tirh","p"],["rowing-halt","h"],["rowing-inv","g"],["rowing-sac","s"],["rowing-sac-uni","s"]],
+ dosI:[["pullover","p"],["pullover-halt","k"],["superman","r"]],
+ bi:[["curl","h"],["curl-pupitre","m"],["curl-poulie","p"],["curl-marteau","h"],["curl-barre","b"],["tractions-sup","t"],["curl-sac","s"]],
  quad:[["squat","b"],["presse","m"],["hack","m"],["bulgare","h"],["goblet","h"],["fentes","c"],["squat-pdc","c"],["legext-uni","m"]],
  quadI:[["legext","m"],["legext-uni","m"]],
  ham:[["legcurl","m"],["legcurl-uni","m"],["legcurl-sol","c"]],
@@ -565,7 +581,7 @@ const POOL={
  glute:[["hipthrust","m"],["kickback","m"],["hipthrust-barre","b"],["pont-fessier","c"]],
  add:[["adducteurs","m"]],abd:[["abducteurs","m"]],
  calf:[["mollets","m"],["mollets-assis","m"],["mollets-presse","m"],["mollets-pdc","c"]],
- core:[["crunch","m"],["deadbug","c"],["releve-jambes","c"],["crunch-sol","c"]],
+ core:[["crunch","m"],["deadbug","c"],["releve-jambes","g"],["crunch-sol","c"]],
  coreL:[["pallof","p"],["planche-lat","c"],["planche","c"],["planche-genoux","c"]]};
 const MUSCLE={pecH:"Pectoraux",pecI:"Pectoraux",pecF:"Pectoraux",shP:"Épaules",shL:"Épaules",shR:"Épaules",tri:"Triceps",dosV:"Dos",dosH:"Dos",dosI:"Dos",bi:"Biceps",quad:"Quadriceps",quadI:"Quadriceps",ham:"Ischios",hinge:"Fessiers",glute:"Fessiers",add:"Fessiers",abd:"Fessiers",calf:"Mollets",core:"Abdos",coreL:"Abdos"};
 const LEG=new Set(["quad","quadI","ham","hinge","glute","add","abd","calf"]);
@@ -653,7 +669,7 @@ const GOALS={
  endu:{n:"Endurance musculaire",d:"Reps longues, peu de repos.",b:"15-20",i:"15-20",rb:60,ri:45,top:"12-15",pyr:[20,18,15,12]}};
 const LEVELS={deb:{n:"Débutant",d:"Moins d'un an de pratique régulière.",b:3,i:2},inter:{n:"Intermédiaire",d:"1 à 3 ans, technique maîtrisée.",b:3,i:3},av:{n:"Avancé",d:"Plus de 3 ans, tu gères bien l'effort.",b:4,i:3}};
 const ZONES={cheville:["Cheville","Sans squat, presse, fentes ni mollets."],genou:["Genou","Sans squat ni fentes."],epaule:["Épaule","Sans développé à la barre ni dips."],dos:["Bas du dos","Sans soulevé de terre, squat barre ni rowing barre."],poignet:["Poignet","Sans barre droite ni pompes."]};
-const AVOID={cheville:["squat","hack","goblet","bulgare","fentes","squat-pdc","presse","mollets","mollets-assis","mollets-presse","mollets-pdc","rdl-barre","rdl-halt","hipthrust-barre","pompes","pompes-pike","planche","legcurl-sol","course"],genou:["squat","hack","bulgare","fentes","goblet","squat-pdc"],epaule:["dc-barre","dci-barre","dm-barre","dips","dips-barres","dips-banc","triceps-nuque","pompes-pike"],dos:["rdl-barre","rdl-halt","squat","rowing-barre","sdt"],poignet:["dc-barre","dci-barre","dm-barre","barre-front","pompes","pompes-genoux","pompes-pike","dips-banc","curl-barre"]};
+const AVOID={cheville:["squat","hack","goblet","bulgare","fentes","squat-pdc","presse","mollets","mollets-assis","mollets-presse","mollets-pdc","rdl-barre","rdl-halt","hipthrust-barre","pompes","pompes-pike","planche","legcurl-sol","course"],genou:["squat","hack","bulgare","fentes","goblet","squat-pdc"],epaule:["dc-barre","dci-barre","dm-barre","dips","dips-barres","dips-banc","triceps-nuque","triceps-sac","pullover-halt","pompes-pike"],dos:["rdl-barre","rdl-halt","squat","rowing-barre","rowing-sac","superman","sdt"],poignet:["dc-barre","dci-barre","dm-barre","barre-front","pompes","pompes-genoux","pompes-pike","dips-banc","curl-barre"]};
 const STEPS=["freq","format","method","goal","level","rir","time","eq","prio","zones","days","recap"];
 /* ---------- Profil : ce que la personne dit d'elle ---------- */
 const PF=["who","aim","focus","why","body","past","now","job","rest","sport","avail","place","dislike","block","health","sum"];
@@ -668,11 +684,11 @@ const ME={
  sleep:{a:"Moins de 6 h",b:"6 à 7 h",c:"7 à 8 h",d:"Plus de 8 h"},
  stress:{bas:"Faible",moyen:"Moyen",haut:"Élevé"},
  sport:{course:"Course",velo:"Vélo",co:"Foot, basket, rugby",combat:"Combat",nage:"Natation",autre:"Autre"},
- place:{salle:["Salle de sport","Machines, poulies, haltères et barres."],maison:["Chez moi, équipé","Haltères et barre."],halt:["Chez moi, haltères","Haltères et poids du corps."],rien:["Sans matériel","Poids du corps uniquement."]},
+ place:{salle:["Salle de sport","Machines, poulies, haltères et barres."],maison:["Chez moi, équipé","Haltères et barre."],halt:["Chez moi, haltères","Haltères et poids du corps."],rien:["Sans matériel","Poids du corps, un sac à dos et des bouteilles d'eau."]},
  block:{temps:["Le manque de temps","Séances trop longues ou trop nombreuses."],ennui:["L'ennui","Toujours les mêmes séances."],resultats:["Pas de résultats","Des efforts sans progrès visibles."],perdu:["Je ne savais pas quoi faire","Pas de plan clair."],douleur:["Une douleur ou une blessure","On te demande où juste après."],rien:["Rien, je suis régulier","Je m'entraîne sans gros arrêt."]}};
-const PLACE_EQ={salle:["m","p","h","b","c"],maison:["h","b","c"],halt:["h","c"],rien:["c"]};
-const DISLIKE={squat:["Squat",["squat","goblet","squat-pdc","hack"]],sdt:["Soulevé de terre",["sdt","rdl-barre","rdl-halt"]],fentes:["Fentes",["fentes","bulgare"]],dc:["Développé couché barre",["dc-barre","dci-barre"]],tractions:["Tractions",["tractions","tractions-ass","tractions-sup"]],dips:["Dips",["dips","dips-barres","dips-banc"]],pompes:["Pompes",["pompes","pompes-genoux","pompes-pike"]],hip:["Hip thrust",["hipthrust","hipthrust-barre"]],gainage:["Gainage",["planche","planche-lat","planche-genoux"]]};
-const newMe=()=>({name:"",age:"",sex:null,height:"",weight:"",act:null,aim:null,why:"",past:null,now:null,job:null,sleep:null,stress:null,sport:[],sportN:null,avail:[],time:null,place:null,dislike:[],block:[],prio:[],zones:[]});
+const PLACE_EQ={salle:["m","p","h","b","t","c"],maison:["h","b","c"],halt:["h","c"],rien:["c"]};
+const DISLIKE={squat:["Squat",["squat","goblet","squat-pdc","hack"]],sdt:["Soulevé de terre",["sdt","rdl-barre","rdl-halt"]],fentes:["Fentes",["fentes","bulgare"]],dc:["Développé couché barre",["dc-barre","dci-barre"]],tractions:["Tractions",["tractions","tractions-ass","tractions-sup","tractions-neg"]],dips:["Dips",["dips","dips-barres","dips-banc"]],pompes:["Pompes",["pompes","pompes-genoux","pompes-pike"]],hip:["Hip thrust",["hipthrust","hipthrust-barre"]],gainage:["Gainage",["planche","planche-lat","planche-genoux"]]};
+const newMe=()=>({name:"",age:"",sex:null,height:"",weight:"",act:null,aim:null,why:"",past:null,now:null,job:null,sleep:null,stress:null,sport:[],sportN:null,avail:[],time:null,place:null,bar:null,dislike:[],block:[],prio:[],zones:[]});
 const LEG_SPORT=["course","velo","co","combat"];
 /* Ce que les réponses changent dans le programme */
 /* ---------- Calories : Mifflin-St Jeor (1990) × niveau d'activité, puis ajustement selon l'objectif ---------- */
@@ -727,12 +743,12 @@ function adviseFormat(m,freq,legs){
 /* Reporte le profil dans l'assistant */
 function useProfile(z){
   const m=z.me,a=advise(m);
-  Object.assign(z,{freq:a.freq,format:a.format,method:a.method,scope:null,rir:a.rir,goal:a.goal,level:m.past,time:m.time,eq:[...PLACE_EQ[m.place]],prio:[...m.prio],zones:[...m.zones],days:null,out:null,light:a.light,legs:a.legs,guided:a.lost});
+  Object.assign(z,{freq:a.freq,format:a.format,method:a.method,scope:null,rir:a.rir,goal:a.goal,level:m.past,time:m.time,eq:[...PLACE_EQ[m.place],...(m.place!=="salle"&&m.bar==="oui"?["t"]:[])],prio:[...m.prio],zones:[...m.zones],days:null,out:null,light:a.light,legs:a.legs,guided:a.lost});
 }
 const WEEK_ORDER=[1,2,3,4,5,6,0];
 
 function newWizard(){
-  return{phase:"me",step:S.cfg.me?PF.length-1:0,me:S.cfg.me?{...newMe(),...JSON.parse(JSON.stringify(S.cfg.me))}:newMe(),light:false,legs:false,freq:null,format:null,method:null,tempo:"4-0-1",cut:15,scope:null,goal:null,level:null,rir:null,time:null,eq:["m","p","h","b","c"],prio:[],zones:S.cfg.prog&&S.cfg.zones||[],days:null,cycle:true,start:null,activate:true,out:null};
+  return{phase:"me",step:S.cfg.me?PF.length-1:0,me:S.cfg.me?{...newMe(),...JSON.parse(JSON.stringify(S.cfg.me))}:newMe(),light:false,legs:false,freq:null,format:null,method:null,tempo:"4-0-1",cut:15,scope:null,goal:null,level:null,rir:null,time:null,eq:["m","p","h","b","t","c"],prio:[],zones:S.cfg.prog&&S.cfg.zones||[],days:null,cycle:true,start:null,activate:true,out:null};
 }
 function saveWiz(){try{S.wiz?localStorage.setItem("cf-wiz",JSON.stringify({...S.wiz,saving:false})):localStorage.removeItem("cf-wiz")}catch(e){}}
 try{const w=JSON.parse(localStorage.getItem("cf-wiz")||"null");if(w&&stepOf(w)){w.prio=[...new Set((w.prio||[]).map(m=>Object.keys(PGROUPS).find(g=>g===m||PGROUPS[g].includes(m))).filter(Boolean))].slice(0,2);S.wiz=w}}catch(e){}
@@ -754,12 +770,21 @@ const isEasy=z=>z.level==="deb"||z.goal==="reprise"||z.goal==="seche"||!!(z.me&&
 /* Exercices possibles pour un mouvement, selon le matériel et les zones à protéger */
 function choices(z,p){
   const avoid=new Set([...z.zones.flatMap(k=>AVOID[k]||[]),...(z.me?z.me.dislike:[]).flatMap(k=>DISLIKE[k][1])]);
-  return POOL[p].filter(([id,q])=>z.eq.includes(q)&&!avoid.has(id));
+  return POOL[p].filter(([id,q])=>hasEq(z,q)&&!avoid.has(id));
 }
+/* Pour construire : on écarte le trop dur chez un débutant, puis le travail au sol dès qu'il existe mieux */
+function bestChoices(z,p){
+  const all=choices(z,p),ok=isEasy(z)?all.filter(([id])=>!HARD.has(id)):all,real=ok.filter(x=>x[1]!=="r");
+  return real.length?real:ok.length?ok:all;
+}
+/* Exercices sans vraie charge : longues séries, jamais de méthode de force */
+const LIGHT=new Set(["pullover-halt","rowing-sac","rowing-sac-uni","tirage-sol","superman","dev-sac","elevlat-eau","oiseau-sol","curl-sac","triceps-sac"]);
 function fixedReps(id,p){
   if(id==="deadbug")return"8/côté";if(id==="pallof")return"10/côté";if(id==="planche-genoux"||id==="planche")return"20-40 s";
+  if(LIGHT.has(id))return"10-15"+(id==="rowing-sac-uni"?"/bras":"");if(id==="tractions-neg")return"3-5";
   if(LIBM[id].t)return"20-30 s/côté";return isCore(p)?"10-15":null;
 }
+const fixedNote=id=>LIGHT.has(id)||id==="tractions-neg"?LIBM[id].note:"";
 const perLeg=id=>/-uni$|kickback|bulgare|fentes/.test(id)?"/jambe":"";
 
 /* Séries directes visées par semaine : [normal, prioritaire]. Le triceps, plus gros muscle du bras, vise plus que le biceps. */
@@ -787,15 +812,14 @@ function buildProgram(z){
     return{type,label,nth,power,g:power?GOALS.force:G,slots,ex:[]};
   });
   const make=(d,{p,main,i,add})=>{
-    let all=choices(z,p);
-    if(isEasy(z)){const ok=all.filter(([id])=>!HARD.has(id));all=ok.length?ok:p==="dosV"?[...choices(z,"dosH").filter(([id])=>id==="rowing-inv"),...all].slice(0,1):all}
+    const all=bestChoices(z,p);
     const opts=all.filter(([id])=>!d.ex.some(e=>e.exId===id)).sort((a,b)=>rank(a[1])-rank(b[1])),g=d.g;
     if(!opts.length){if(!all.length)skipped.add(MUSCLE[p]);return null}
     const id=opts.reduce((a,b)=>(used[b[0]]||0)<(used[a[0]]||0)?b:a)[0],core=isCore(p);
-    const e={exId:id,name:LIBM[id].n,p,main,sets:(z.goal==="reprise"?(main?3:2):(main?L.b:Math.max(2,L.i-(z.light?1:0)))),reps:main?g.b:g.i,rest:main?g.rb:g.ri,note:"",prio:wanted.has(MUSCLE[p]),i,add};
+    const e={exId:id,name:LIBM[id].n,p,main,sets:(z.goal==="reprise"?(main?3:2):(main?L.b:Math.max(2,L.i-(z.light?1:0)))),reps:main?g.b:g.i,rest:main?g.rb:g.ri,note:fixedNote(id),prio:wanted.has(MUSCLE[p]),i,add};
     if(core){e.rest=45;e.sets=Math.min(e.sets,3)}
     e.reps=fixedReps(id,p)||e.reps+perLeg(id);
-    const sc=z.scope||M.scope,fits=!core&&(sc==="all"||(sc==="base"&&main)||(sc==="iso"&&!main));
+    const sc=z.scope||M.scope,fits=!core&&!fixedNote(id)&&(sc==="all"||(sc==="base"&&main)||(sc==="iso"&&!main));
     if(fits&&!["classic","super"].includes(M.id)){
       e.m=M.id;
       if(M.id==="tempo")e.tempo=z.tempo;
@@ -888,7 +912,7 @@ const info=(t,p,bad)=>`<div class="alert ${bad?"bad":"info"}">${t?`<b>${t}</b>`:
 function wizReady(z){
   const m=z.me;
   switch(stepOf(z)){
-  case"aim":case"past":case"now":case"job":case"place":return!!m[stepOf(z)];case"rest":return!!(m.sleep&&m.stress);case"sport":return!m.sport.length||!!m.sportN;case"avail":return m.avail.length>0&&!!m.time;
+  case"aim":case"past":case"now":case"job":return!!m[stepOf(z)];case"place":return!!m.place&&(m.place==="salle"||!!m.bar);case"rest":return!!(m.sleep&&m.stress);case"sport":return!m.sport.length||!!m.sportN;case"avail":return m.avail.length>0&&!!m.time;
   case"freq":return!!z.freq;case"format":return!!wizFormat(z);case"method":return!!z.method;case"goal":return!!z.goal;case"level":return!!z.level;
   case"rir":return z.rir!=null;case"time":return!!z.time;case"eq":return z.eq.length>0;case"days":return(z.days||[]).length===z.freq&&(!z.cycle||/^\d{4}-\d{2}-\d{2}$/.test(z.start));
   case"recap":return z.out.list.every(r=>r.ex.length);default:return true}
@@ -921,7 +945,7 @@ function meBody(z,s){
   case"avail":return["Quand peux-tu t'entraîner ?","Coche tous tes jours possibles, même si tu ne les utilises pas tous.",
     `<div class="daygrid">${WEEK_ORDER.map(d=>`<button data-act="me" data-k="avail" data-v="${d}" aria-pressed="${m.avail.includes(d)}">${DAYS[d]}</button>`).join("")}</div>
      <h3 style="margin-top:10px">Temps par séance</h3><div class="nums five">${[30,45,60,75,90].map(t=>`<button data-act="me" data-k="time" data-v="${t}" aria-pressed="${m.time===t}">${t}<small>min</small></button>`).join("")}</div>`];
-  case"place":return["Où t'entraînes-tu ?","Les exercices dépendent de ton matériel.",all("place")];
+  case"place":return["Où t'entraînes-tu ?","Les exercices dépendent de ton matériel.",all("place")+(m.place&&m.place!=="salle"?`<h3 style="margin-top:10px">As-tu une barre de traction ?</h3>${two("bar",{oui:"Oui",non:"Non"},m.bar)}`:"")];
   case"dislike":return["Des exercices que tu n'aimes pas ?","Ils seront remplacés. Passe si tout te va.",two("dislike",Object.fromEntries(Object.entries(DISLIKE).map(([k,v])=>[k,v[0]])),m.dislike)];
   case"block":return["Qu'est-ce qui t'a déjà fait arrêter ?","Plusieurs choix possibles. Le programme en tient compte.",Object.entries(ME.block).map(([v,[n,d]])=>o("block",v,n,d,m.block.includes(v))).join("")];
   case"health":return[m.block.includes("douleur")?"Où as-tu eu mal ?":"Des zones à protéger ?",m.block.includes("douleur")?"Les exercices à risque pour cette zone sont retirés. Passe si elle n'est pas dans la liste.":"Les exercices à risque sont retirés du programme.",Object.entries(ZONES).map(([k,[n,d]])=>o("zones",k,n,d,m.zones.includes(k))).join("")+
@@ -941,7 +965,7 @@ function meSet(k,v){
     const x=k==="avail"?+v:v,a=new Set(m[k]);
     if(a.has(x))a.delete(x);else{if(k==="prio"&&a.size>=2){toast("Deux zones au maximum");return}if(k==="block"){if(x==="rien")a.clear();else a.delete("rien")}a.add(x)}
     m[k]=[...a];if(k==="sport"&&!a.size)m.sportN=null;
-  }else{m[k]=k==="time"?+v:v;auto=["aim","past","now","job","place"].includes(k)}
+  }else{m[k]=k==="time"?+v:v;auto=["aim","past","now","job","bar"].includes(k)||(k==="place"&&v==="salle")}
   z.out=null;if(auto)meNext();else renderWiz();
 }
 async function meNext(){
@@ -1063,8 +1087,9 @@ function wizSwap(i,j){
   const o=choices(z,e.p).map(x=>x[0]).filter(id=>id===e.exId||!r.ex.some(x=>x.exId===id));
   if(o.length<2){toast("Pas d'autre exercice adapté");return}
   const id=o[(o.indexOf(e.exId)+1)%o.length],old=e.name;
-  e.exId=id;e.name=LIBM[id].n;
-  if(isCore(e.p))e.reps=fixedReps(id,e.p);
+  e.exId=id;e.name=LIBM[id].n;e.note=fixedNote(id);
+  if(fixedNote(id)&&e.m){delete e.m;delete e.r2;delete e.pyr;delete e.cut;delete e.tempo}
+  if(isCore(e.p)||fixedNote(id))e.reps=fixedReps(id,e.p);
   else{const k=e.m==="topback"?"r2":"reps";e[k]=String(e[k]).replace("/jambe","")+perLeg(id)}
   r.ex.forEach(x=>{if(x.ssw===old)x.ssw=e.name});
   renderWiz();
@@ -1117,7 +1142,7 @@ for(const p in POOL)for(const [id,q] of POOL[p]){EXQ[id]=EXQ[id]||q;EXM[id]=EXM[
 /* Kilos d'une séance. Au poids du corps, on compte 60 % du poids de la personne (100 % pour les tractions et les dips). */
 function lifted(w){
   const bw=num(S.cfg.me&&S.cfg.me.weight)||70;let v=0;
-  (w.ex||[]).forEach(e=>{const inf=exInfo(e.exId),m=EXM[e.exId]||inf.g,body=EXQ[e.exId]==="c"&&m!=="Abdos"&&!inf.t,part=/^(tractions|dips-barres)/.test(e.exId)?1:.6;
+  (w.ex||[]).forEach(e=>{const inf=exInfo(e.exId),m=EXM[e.exId]||inf.g,body="ctdg".includes(EXQ[e.exId]||"-")&&m!=="Abdos"&&!inf.t,part=/^(tractions|dips-barres)/.test(e.exId)?1:.6;
     doneSets(e.sets).forEach(s=>{const kg=num(s.kg),n=num(s.reps);if(inf.t||inf.g==="Cardio")return;v+=n*(e.exId==="tractions-ass"?Math.max(0,bw-kg):body?bw*part+kg:kg)})});
   return v;
 }
