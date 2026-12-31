@@ -199,6 +199,7 @@ input[data-wo$=":reps"]::placeholder{font-size:15px;letter-spacing:-.02em}
 .calkg{display:flex;align-items:center;justify-content:space-between;gap:12px}.calkg>button{width:52px;height:52px;border:0;border-radius:12px;font-size:26px;cursor:pointer;flex:none}
 .calkg label{text-align:center;min-width:0}.calkg small{display:block;color:var(--muted)}.calkg span{font-size:20px;font-weight:600}
 .calkg input{width:92px;background:transparent;border:0;border-bottom:2px solid var(--line);color:var(--ink);text-align:center;font:italic 900 42px/1.1 var(--f-display);padding:0}
+.more summary{cursor:pointer;font-weight:600;color:var(--accent);list-style:none;min-height:28px}.more summary::-webkit-details-marker{display:none}.more[open] summary{margin-bottom:10px}
 .opt .fwhy{color:var(--ink);margin-top:8px}
 .rec{font-style:normal;font-size:13px;color:var(--accent);white-space:nowrap}
 .sub-opts{display:flex;flex-direction:column;gap:10px;padding:2px 0 6px 16px}
@@ -466,13 +467,13 @@ const hasCycle=()=>!!S.cfg.start&&(S.cfg.prog?!!S.cfg.prog.cycle:S.routines.some
 function phaseInfo(w){
   const P=S.cfg.prog,R=P&&P.rir!=null?P.rir:null;
   if(!hasCycle()&&!P)return{t:"CoachingF",d:""};
-  if(P&&!P.cycle)return{t:P.title,d:"RIR "+R+" · séries fixes"};
+  if(P&&!P.cycle)return{t:P.title,d:rz(R)+" · séries fixes"};
   if(w<1)return{t:"Avant le départ",d:"Démarrage le "+fmtDate(S.cfg.start)};
   const A=progAdapt(),rw=w,tot=A?A+7:8;
-  if(A&&w<=A)return{t:"Adaptation · semaine "+w+"/"+A,d:"Charges légères · séries longues · RIR 4"};
+  if(A&&w<=A)return{t:"Adaptation · semaine "+w+"/"+A,d:"Charges légères · séries longues · 4 reps en réserve"};
   w=cycW(w,A);
-  if(w<=4)return{t:"Bloc 1 · semaine "+rw+"/"+tot,d:R!=null?"RIR "+Math.min(4,R+1)+(w===1?" · 2 séries par exercice":""):w===1?"RIR 3 · 2 séries par exercice":"RIR 3 · repos 90 s à 2 min"};
-  if(w<=8)return{t:"Bloc 2 · semaine "+rw+"/"+tot,d:R!=null?"RIR "+R+" · 1 série de plus sur les bases":"RIR 1-2 · double progression"};
+  if(w<=4)return{t:"Bloc 1 · semaine "+rw+"/"+tot,d:R!=null?rz(Math.min(4,R+1))+(w===1?" · 2 séries par exercice":""):w===1?"3 reps en réserve · 2 séries par exercice":"3 reps en réserve · repos 90 s à 2 min"};
+  if(w<=8)return{t:"Bloc 2 · semaine "+rw+"/"+tot,d:R!=null?rz(R)+" · 1 série de plus sur les bases":"1 à 2 reps en réserve · double progression"};
   if(w===9)return{t:"Semaine allégée",d:"Moitié des séries · charges -20 %"};
   return{t:"Cycle terminé",d:"Relance un cycle"};
 }
@@ -521,6 +522,14 @@ function suggest(exId,target,cycle){
 /* ---------- Trouver sa charge : des paliers légers, jamais de max ni d'échec ----------
    Le profil ne donne qu'un départ prudent. La charge vient des réponses de la personne.
    Charges de départ et plafonds de montée : repères prudents, à faire relire par un professionnel. */
+/* Au-delà, on demande confirmation : multiple du poids du corps, ou gros bond sur son propre record */
+const TOP_X={presse:6,"mollets-presse":6,hack:4,squat:3,sdt:3.5,"rdl-barre":3,hipthrust:4,"hipthrust-barre":4,"dc-barre":2.2,"dc-machine":2.2,"rowing-barre":2,mollets:3,"mollets-assis":2.5,adducteurs:2.5,abducteurs:2.5,legext:2.5};
+function oddLoad(id,kg,reps){
+  if(reps>60&&!exInfo(id).t)return`${reps} reps`;
+  if(!(kg>0)||id==="tractions-ass")return"";
+  const bw=num(S.cfg.me&&S.cfg.me.weight)||75,lim=bw*(TOP_X[id]||(EXQ[id]==="h"?.8:LIBM[id]?1.6:5)),best=bests(id).kg;
+  return kg>lim||(best>=10&&kg>best*1.7&&kg-best>=20)?`${fmtW(kg)} kg`:"";
+}
 /* départ pour un homme de 80 kg qui débute ; haltères : par haltère */
 const START={"dc-halt":8,dci:8,"ecarte-halt":5,devep:6,elevlat:3,"oiseau-halt":3,curl:6,"curl-marteau":6,"triceps-halt":6,"rowing-halt":12,goblet:10,bulgare:5,"rdl-halt":10,
  "dc-machine":20,"dci-machine":15,pecdeck:15,"dev-machine":10,"elevlat-machine":10,oiseau:10,dips:20,"curl-pupitre":10,tirv:25,tirh:25,rowing:20,pullover:10,"ecarte-poulie":5,facepull:10,"elevlat-poulie":2.5,triceps:10,"triceps-nuque":7.5,"curl-poulie":10,
@@ -581,6 +590,7 @@ function calAct(i,a){
   else if(a==="stop"){c.on=false;c.pain=true;e.sug=null;c.msg="On s'arrête là pour cet exercice. Passe au suivant. Si la douleur revient ou dure, consulte.";S.rest=null}
   else{
     if(!(kg>0)){toast("Indique la charge utilisée");return}
+    const odd=oddLoad(id,kg,c.lo);if(odd&&c.ask!==kg){c.ask=kg;c.kg=kg;saveActive();toast(`Tu confirmes ${odd} ? Touche encore pour valider`);return}
     const n=+a,r=calStep(c,id,kg,n);
     if(r.end){
       const ok=r.why==="ok",s0=e.sets[0],rr=repRange(e.target.split("×").pop())||{};
@@ -692,7 +702,8 @@ function rirFor(r,w){
   w=cycW(w,r.adapt);
   return w<=4?Math.min(4,x+1):w===9?Math.min(5,x+2):x;
 }
-const rirTxt=x=>x==null?"":x===0?"RIR 0 : dernière série à l'échec":"RIR "+x+" : garde "+x+" rep"+(x>1?"s":"")+" en réserve";
+const rz=x=>x===0?"dernière série à l'échec":x+" rep"+(x>1?"s":"")+" en réserve";
+const rirTxt=x=>x==null?"":x===0?"Dernière série à l'échec":"Garde "+rz(x);
 
 /* ---------- Assistant de création ---------- */
 const EQ={m:"Machines guidées",p:"Poulies",h:"Haltères",b:"Barre et rack",t:"Barre de traction",c:"Poids du corps"};
@@ -1152,9 +1163,13 @@ function meBody(z,s){
     info("Avant de commencer","Problème cardiaque, grossesse, opération récente, douleur qui dure ou traitement en cours : demande l'accord d'un médecin. CoachingF n'est pas un avis médical.")];
   }
   const a=advise(m),en=energy(m,a.freq);
-  if(!en.no)a.why.unshift([`Environ ${kc(en.target)} par jour`,en.low?"Ton poids est bas pour ta taille : on ne te propose pas de déficit. Parles-en à un médecin.":`Une estimation ${en.txt}. Le détail est dans ton profil.`]);
+  let kcal=null;if(!en.no)a.why.unshift(kcal=[`Environ ${kc(en.target)} par jour`,en.low?"Ton poids est bas pour ta taille : on ne te propose pas de déficit. Parles-en à un médecin.":`Une estimation ${en.txt}. Le détail est dans ton profil.`]);
   return[m.name?`${m.name}, voici ce qu'on te conseille`:"Voici ce qu'on te conseille",`Objectif : ${ME.aim[m.aim][0].toLowerCase()}.${m.why?` Ta réussite : « ${m.why} »`:""}`,
-    `<div class="card"><div class="why">${a.why.map(([t,d])=>`<div><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join("")}</div></div>`+
+    (()=>{
+      const row=([t,d])=>`<div><b>${esc(t)}</b><small>${esc(d)}</small></div>`,W=a.why.filter(x=>x!==kcal),ad=W.find(x=>/semaines d'adaptation$/.test(x[0]));
+      const top=[W[0],W[1],ad||W[2],W.find(x=>x[0]==="Retour prudent"),W.find(x=>x[0]==="Tes charges"),kcal].filter(Boolean),more=W.filter(x=>!top.includes(x));
+      return`<div class="card"><div class="why">${top.map(row).join("")}</div></div>`+(more.length?`<details class="card more"><summary>Voir le détail</summary><div class="why">${more.map(row).join("")}</div></details>`:"");
+    })()+
     (a.young?info("Tu as moins de 18 ans","Fais-toi montrer les mouvements par un coach ou un adulte expérimenté, et garde des charges que tu maîtrises."):"")+
     `<button class="btn ghost wide" data-act="metune">Ajuster les réglages</button><button class="btn ghost wide" data-act="meedit">Modifier mes réponses</button>`];
 }
@@ -1194,8 +1209,8 @@ function wizBody(z){
     METHODS.map(m=>opt("method",m.id,m.n,m.d,z.method===m.id,R&&R.method===m.id?YOU:"")+(z.method===m.id?wizMethodOpts(z,m)+(m.hard&&z.level==="deb"?info("Méthode intense","Pour débuter, « Classique » ou « Tempo » suffisent largement, avec moins de fatigue."):""):"")).join("")];
   if(s==="goal")return["Quel est ton objectif ?","Il fixe les reps et les temps de repos.",Object.entries(GOALS).map(([k,g])=>opt("goal",k,g.n,`${g.d} Exercices de base en ${g.b} reps.`,z.goal===k)).join("")];
   if(s==="level")return["Quel est ton niveau ?","Il fixe le nombre de séries.",Object.entries(LEVELS).map(([k,l])=>opt("level",k,l.n,l.d,z.level===k)).join("")];
-  if(s==="rir"){const rec=R?R.rir:z.goal==="reprise"||z.level==="deb"?3:2;return["Quelle intensité ?","RIR : les reps que tu pourrais encore faire en fin de série.",
-    [[4,"Facile","4 reps en réserve. Pour reprendre ou apprendre un mouvement."],[3,"Modérée","3 reps en réserve."],[2,"Soutenue","2 reps en réserve."],[1,"Difficile","1 rep en réserve."],[0,"À l'échec","Dernière série de chaque exercice jusqu'à l'échec."]].map(([v,n,d])=>opt("rir",v,`${n} · RIR ${v}`,d,z.rir===v,v===rec?(R?YOU:REC):"")).join("")]}
+  if(s==="rir"){const rec=R?R.rir:z.goal==="reprise"||z.level==="deb"?3:2;return["Quelle intensité ?","Reps en réserve : celles que tu pourrais encore faire en fin de série.",
+    [[4,"Facile","4 reps en réserve. Pour reprendre ou apprendre un mouvement."],[3,"Modérée","3 reps en réserve."],[2,"Soutenue","2 reps en réserve."],[1,"Difficile","1 rep en réserve."],[0,"À l'échec","Dernière série de chaque exercice jusqu'à l'échec."]].map(([v,n,d])=>opt("rir",v,n,d,z.rir===v,v===rec?(R?YOU:REC):"")).join("")]}
   if(s==="time")return["Combien de temps par séance ?","Échauffement compris. La durée fixe le nombre d'exercices.",[[30,"Séance courte, l'essentiel"],[45,"Bases et un peu d'isolation"],[60,"Séance complète"],[75,"Plus d'isolation"],[90,"Volume maximal"]].map(([v,d])=>opt("time",v,v+" min",d,z.time===v)).join("")];
   if(s==="eq")return["Quel matériel as-tu ?","Plusieurs choix possibles.",Object.entries(EQ).map(([k,n])=>opt("eq",k,n,"",z.eq.includes(k))).join("")];
   if(s==="prio")return["Des zones à prioriser ?","Deux zones au maximum. Elles gagnent des séries et passent plus tôt dans la séance.",Object.keys(PGROUPS).map(g=>opt("prio",g,g,PDESC[g],z.prio.includes(g))).join("")];
@@ -1216,7 +1231,7 @@ function wizBody(z){
   const pm=prioMuscles(z),low=z.prio.filter(g=>{const a=PGROUPS[g];return a.reduce((t,m)=>t+(v[m]||0),0)<a.reduce((t,m)=>t+TARGET[m][1],0)*.5});
   const none=Object.keys(TARGET).filter(m=>!v[m]&&!o.skipped.includes(m));
   const miss=o.skipped,empty=o.list.filter(r=>!r.ex.length);
-  return["Ton programme",`${f.n} · ${METH[z.method].n} · ${GOALS[z.goal].n} · RIR ${z.rir}`,
+  return["Ton programme",`${f.n} · ${METH[z.method].n} · ${GOALS[z.goal].n} · ${rz(z.rir)}`,
    (empty.length?info("Séance sans exercice",`${empty.map(r=>esc(r.name)).join(", ")} : aucun exercice possible avec ce matériel et ces zones. Change-les, ou choisis un autre format.`,1):"")+
    (miss.length?info("",`Aucun exercice adapté pour : ${miss.join(", ").toLowerCase()}. Change le matériel, les zones à protéger ou les exercices écartés pour les travailler.`):"")+
    (none.length&&!empty.length?info("",`Pas la place cette semaine pour : ${none.join(", ").toLowerCase()}. Allonge les séances ou ajoute un jour pour les travailler.`):"")+
@@ -1346,7 +1361,8 @@ function barChart(pts,goal){
   return`<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Séances par semaine, objectif ${goal}">${g}</svg>`;
 }
 /* ---------- Paliers : les kilos soulevés font gagner des disques, aux couleurs de compétition ---------- */
-const TIERS=[[0,"Blanc","5 KG","#A9A39C","#FFFFFF"],[1e4,"Vert","10 KG","#1F8A50","#43B878"],[5e4,"Jaune","15 KG","#D9A400","#FFD24A"],[125e3,"Bleu","20 KG","#1D4FC4","#5B8CFF"],[25e4,"Rouge","25 KG","#B3241B","#F0594E"],[5e5,"Noir","500 T","#35322F","#8D8781"],[1e6,"Argent","1000 T","#7C858E","#E3E7EB"],[2e6,"Or","2000 T","#A8720C","#F5C95A"]];
+/* [kilos, nom, texte, couleurs, séances minimum] : il faut les deux, pour récompenser la régularité autant que la force */
+const TIERS=[[0,"Blanc","5 KG","#A9A39C","#FFFFFF",0],[1e4,"Vert","10 KG","#1F8A50","#43B878",3],[5e4,"Jaune","15 KG","#D9A400","#FFD24A",10],[125e3,"Bleu","20 KG","#1D4FC4","#5B8CFF",25],[25e4,"Rouge","25 KG","#B3241B","#F0594E",50],[5e5,"Noir","500 T","#35322F","#8D8781",100],[1e6,"Argent","1000 T","#7C858E","#E3E7EB",180],[2e6,"Or","2000 T","#A8720C","#F5C95A",300]];
 const EXQ={},EXM={};
 for(const p in POOL)for(const [id,q] of POOL[p]){EXQ[id]=EXQ[id]||q;EXM[id]=EXM[id]||MUSCLE[p]}
 /* Kilos d'une séance. Au poids du corps, on compte 60 % du poids de la personne (100 % pour les tractions et les dips). */
@@ -1357,7 +1373,19 @@ function lifted(w){
   return v;
 }
 const totalKg=()=>S.workouts.reduce((t,w)=>t+lifted(w),0);
-function tierOf(kg){let i=0;while(i<TIERS.length-1&&kg>=TIERS[i+1][0])i++;const n=TIERS[i+1];return{i,t:TIERS[i],n,pct:n?(kg-TIERS[i][0])/(n[0]-TIERS[i][0])*100:100}}
+/* une séance compte si elle a au moins 6 séries ; une seule par jour */
+const MIN_SETS=6,realDay=w=>(w.ex||[]).reduce((t,e)=>t+doneSets(e.sets).length,0)>=MIN_SETS;
+const sessN=(list=S.workouts)=>new Set(list.filter(realDay).map(w=>w.date)).size;
+const STAR=[1e6,100];
+function tierOf(kg,n){
+  let i=0;while(i<TIERS.length-1&&kg>=TIERS[i+1][0]&&n>=TIERS[i+1][5])i++;
+  const t=TIERS[i],max=i===TIERS.length-1,stars=max?Math.floor(Math.min((kg-t[0])/STAR[0],(n-t[5])/STAR[1])):0;
+  const from=max?[t[0]+stars*STAR[0],t[5]+stars*STAR[1]]:[t[0],t[5]],to=max?[from[0]+STAR[0],from[1]+STAR[1]]:[TIERS[i+1][0],TIERS[i+1][5]];
+  const part=k=>Math.max(0,Math.min(1,([kg,n][k]-from[k])/(to[k]-from[k]))),left=[Math.max(0,Math.ceil(to[0]-kg)),Math.max(0,to[1]-n)];
+  return{i,t,n:TIERS[i+1],stars,left,pct:Math.min(part(0),part(1))*100,goal:max?`l'étoile ${stars+1}`:`le disque ${TIERS[i+1][1].toLowerCase()}`};
+}
+const leftTxt=T=>`Encore <b>${[T.left[0]?fmtKg(T.left[0]):"",T.left[1]?`${T.left[1]} séance${T.left[1]>1?"s":""}`:""].filter(Boolean).join(" et ")}</b> pour ${T.goal}`;
+const starTxt=T=>T.stars?`<small><b>Or ${T.stars>5?T.stars+" ★":"★".repeat(T.stars)}</b></small>`:"";
 const tons=k=>k>=1e3?fmtW(k/1e3)+" t":"Départ";
 let plateId=0;
 function plateSvg(i,o){
@@ -1366,10 +1394,10 @@ function plateSvg(i,o){
   return`<svg viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="Disque ${name.toLowerCase()}${off?", à gagner":""}"><defs><linearGradient id="${u}g" x1=".15" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="${l}"/><stop offset=".38" stop-color="${d}"/><stop offset="1" stop-color="#0B0A09"/></linearGradient>${big?`<path id="${u}t" d="M52 150a98 98 0 0 1 196 0"/><path id="${u}b" d="M38 150a112 112 0 0 0 224 0"/>`:""}</defs>${ring}<circle cx="150" cy="150" r="131" fill="url(#${u}g)"/><circle cx="150" cy="150" r="130" fill="none" stroke="${l}" stroke-opacity=".55" stroke-width="2"/><circle cx="150" cy="150" r="86" fill="var(--bg)" stroke="${l}" stroke-opacity=".35" stroke-width="3"/>${big?`<g font-family="var(--f-display)" font-style="normal" font-weight="900" font-size="34" letter-spacing="3" text-anchor="middle"><text fill="${dark?"#1B1714":"#fff"}"><textPath href="#${u}t" startOffset="50%">COACHINGF</textPath></text><text fill="#fff"><textPath href="#${u}b" startOffset="50%">${mass}</textPath></text></g><text x="150" y="106" text-anchor="middle" font-size="18" fill="var(--muted)">Palier</text><text x="147" y="174" text-anchor="middle" font-family="var(--f-display)" font-style="italic" font-weight="900" font-size="${name.length>5?58:name.length>4?66:78}" fill="var(--ink)">${name.toUpperCase()}</text><text x="150" y="203" text-anchor="middle" font-size="17" fill="var(--muted)">${i+1} sur ${TIERS.length}</text>`:""}</svg>`;
 }
 function palierCard(){
-  const kg=totalKg(),T=tierOf(kg);
-  return`<button class="pal" data-act="paliers" aria-label="Voir tous les paliers">${plateSvg(T.i,{pct:T.pct,big:1})}<span><span class="kg">${Math.round(kg).toLocaleString("fr-FR")}</span><small>kilos soulevés</small>${T.n?`<small>Encore <b>${fmtKg(Math.ceil(T.n[0]-kg))}</b> pour le disque ${T.n[1].toLowerCase()}</small>`:`<small>Tous les disques sont gagnés</small>`}</span></button>`;
+  const kg=totalKg(),T=tierOf(kg,sessN());
+  return`<button class="pal" data-act="paliers" aria-label="Voir tous les paliers">${plateSvg(T.i,{pct:T.pct,big:1})}<span><span class="kg">${Math.round(kg).toLocaleString("fr-FR")}</span><small>kilos soulevés depuis tes débuts</small>${starTxt(T)}<small>${leftTxt(T)}</small></span></button>`;
 }
-const palierGrid=()=>{const T=tierOf(totalKg());return`<div class="pals">${TIERS.map((t,i)=>`<div>${plateSvg(i,{off:i>T.i,pct:i===T.i?T.pct:null})}<b>${t[1]}</b>${tons(t[0])}</div>`).join("")}</div>`};
+const palierGrid=()=>{const T=tierOf(totalKg(),sessN());return`<div class="pals">${TIERS.map((t,i)=>`<div>${plateSvg(i,{off:i>T.i,pct:i===T.i?T.pct:null})}<b>${t[1]}</b>${tons(t[0])}${t[5]?`<br>${t[5]} séances`:""}</div>`).join("")}</div>`};
 /* Silhouette : muscles de la séance, de face ou de dos selon ce qui travaille le plus */
 const GMAP={Pectoraux:"Pectoraux",Dos:"Dos","Épaules":"Épaules",Bras:"Biceps",Jambes:"Quadriceps",Abdos:"Abdos"};
 function musclesOf(r){const v={};(r.ex||[]).forEach(e=>{const m=EXM[e.exId]||GMAP[exInfo(e.exId).g];if(m)v[m]=(v[m]||0)+(e.sets||1)});return v}
@@ -1518,7 +1546,7 @@ function viewProfile(){
   const vols=weeks.map((w,i)=>{const a=new Date(mon);a.setDate(mon.getDate()-7*(7-i));const b=new Date(a);b.setDate(a.getDate()+7);return{label:w.label,v:Math.round(S.workouts.filter(x=>x.date>=iso(a)&&x.date<iso(b)).reduce((t,x)=>t+(x.volume||0),0)/100)/10}});
   const recs=monthRecords();
   return`<h2>Profil</h2>
-  <div class="card"><h3>Tes disques</h3>${palierGrid()}<p class="muted small">${S.workouts.length?`${fmtKg(totalKg())} soulevés depuis le début.`:"Chaque kilo soulevé compte. Le disque vert est à 10 tonnes."}</p></div>
+  <div class="card"><h3>Tes disques</h3>${palierGrid()}<p class="muted small">${S.workouts.length?`${fmtKg(totalKg())} en ${sessN()} séance${sessN()>1?"s":""} depuis tes débuts.`:"Chaque kilo soulevé compte. Le disque vert : 10 tonnes et 3 séances."}</p></div>
   ${recs.length?`<div class="card"><h3>Records du mois</h3><div class="recs">${recs.map(r=>`<div><span>${esc(r.n)}</span><span style="flex:none"><span class="gain small">+${fmtW(r.g)} kg</span> <em>${fmtW(r.k)} KG</em></span></div>`).join("")}</div></div>`:""}
   <div class="tiles"><div class="tile"><div class="v">${S.workouts.length}</div><div class="k">séances au total</div></div><div class="tile"><div class="v">${weeks[7].v}/${goal()}</div><div class="k">cette semaine</div></div><div class="tile"><div class="v">${fmtW(v7/1000)} t</div><div class="k">volume sur 7 jours</div></div></div>
   <div class="card"><h3>Séances par semaine</h3>${barChart(weeks,Math.max(1,goal()))}</div>
@@ -1556,15 +1584,15 @@ function viewProgram(){
   const w=curWeek(),wk=Math.max(1,w),ph=phaseInfo(w);
   const A=progAdapt(),c=cycW(w,A),k=A?A-1:0,go=w>=1&&!(A&&w<=A);
   const blocs=[
-    ...(A?[{t:"Adaptation",w:`Semaines 1 à ${A}`,d:"2 séries puis 3 · séries de 12 à 15 · RIR 4 · descente en 3 s. Tes tendons s'habituent avant que les charges montent.",on:w>=1&&w<=A}]:[]),
-    {t:"Bloc 1",w:`Semaines ${A?A+1:1} à ${k+4}`,d:S.cfg.prog?"RIR "+Math.min(4,S.cfg.prog.rir+1)+(A?" · le nombre de séries prévu":" · 2 séries en semaine 1, puis le nombre prévu"):"RIR 3 · 2 séries en semaine 1, puis 3 · repos 90 s à 2 min",on:go&&c<=4},
-    {t:"Bloc 2",w:`Semaines ${k+5} à ${k+8}`,d:S.cfg.prog?"RIR "+S.cfg.prog.rir+" · 1 série de plus sur les exercices de base":"RIR 1-2 · 3 à 4 séries sur les exercices de base · double progression",on:go&&c>=5&&c<=8},
+    ...(A?[{t:"Adaptation",w:`Semaines 1 à ${A}`,d:"2 séries puis 3 · séries de 12 à 15 · 4 reps en réserve · descente en 3 s. Tes tendons s'habituent avant que les charges montent.",on:w>=1&&w<=A}]:[]),
+    {t:"Bloc 1",w:`Semaines ${A?A+1:1} à ${k+4}`,d:S.cfg.prog?rz(Math.min(4,S.cfg.prog.rir+1))+(A?" · le nombre de séries prévu":" · 2 séries en semaine 1, puis le nombre prévu"):"3 reps en réserve · 2 séries en semaine 1, puis 3 · repos 90 s à 2 min",on:go&&c<=4},
+    {t:"Bloc 2",w:`Semaines ${k+5} à ${k+8}`,d:S.cfg.prog?rz(S.cfg.prog.rir)+" · 1 série de plus sur les exercices de base":"1 à 2 reps en réserve · 3 à 4 séries sur les exercices de base · double progression",on:go&&c>=5&&c<=8},
     {t:"Semaine allégée",w:`Semaine ${k+9}`,d:"Moitié des séries · charges -20 %",on:go&&c===9},
     {t:"Ensuite",w:`Semaine ${k+10}`,d:"Nouveau cycle",on:go&&c>9}];
   const P=S.cfg.prog;
-  let h=`<h2>${P?esc(P.title):"Programme"}</h2><p class="muted" style="margin-top:-6px">${P?esc(P.method+" · "+P.goal+" · RIR "+P.rir):"Tes séances et tes jours"} · ${goal()} séance${goal()>1?"s":""} par semaine</p>${P&&S.cfg.me&&S.cfg.me.why?`<p class="muted">Ta réussite : « ${esc(S.cfg.me.why)} »</p>`:""}<button class="btn ghost wide" data-act="wzopen" ${S.dbState!=="on"?"disabled":""}>${S.wiz?"Reprendre la création":"Créer un nouveau programme"}</button>`;
+  let h=`<h2>${P?esc(P.title):"Programme"}</h2><p class="muted" style="margin-top:-6px">${P?esc(P.method+" · "+P.goal+" · "+rz(P.rir)):"Tes séances et tes jours"} · ${goal()} séance${goal()>1?"s":""} par semaine</p>${P&&S.cfg.me&&S.cfg.me.why?`<p class="muted">Ta réussite : « ${esc(S.cfg.me.why)} »</p>`:""}<button class="btn ghost wide" data-act="wzopen" ${S.dbState!=="on"?"disabled":""}>${S.wiz?"Reprendre la création":"Créer un nouveau programme"}</button>`;
   if(hasCycle())h+=`<div class="stack"><h3>Phases</h3><div class="list">${blocs.map(b=>`<div class="li" style="cursor:default"><div><div class="nm">${b.t} <span class="muted">· ${b.w}</span></div><div class="sub">${b.d}</div></div>${b.on?'<span class="pill ok">En cours</span>':''}</div>`).join("")}</div>
-    <p class="muted small">RIR : répétitions que tu pourrais encore faire en fin de série.</p></div>`;
+    <p class="muted small">Reps en réserve : celles que tu pourrais encore faire en fin de série.</p></div>`;
   const order=[1,2,3,4,5,6,0],pl=curPlan();
   const gymDays=order.filter(d=>PLAN[d]);
   const zone=r=>new Set((r&&r.ex||[]).filter(e=>e.main).map(e=>exInfo(e.exId).g)),share=(a,b)=>{const x=zone(routineById(a)),y=zone(routineById(b));return[...x].filter(g=>y.has(g))};
@@ -1720,12 +1748,12 @@ function renderSheet(){
       <textarea id="fin-note" placeholder="Note (optionnel) : sensations, exercice à ajuster…" aria-label="Note"></textarea>
       <button class="btn wide" data-act="saveworkout" ${sh.saving||S.dbState!=="on"?"disabled":""}>${sh.saving?"Enregistrement…":"Enregistrer la séance"}</button>`);
   }else if(sh.type==="paliers"){
-    h=sheetShell("Tes disques",palierGrid()+`<p class="muted">Tu gagnes un disque avec les kilos que tu soulèves : charge × répétitions, à chaque série validée.</p><p class="muted small">Au poids du corps, on compte 60\u00a0% de ton poids, et 100\u00a0% pour les tractions et les dips.${num(S.cfg.me&&S.cfg.me.weight)?"":" Sans poids dans ton profil, le calcul prend 70 kg."}</p>`);
+    h=sheetShell("Tes disques",palierGrid()+`<p class="muted">Pour chaque disque, il faut les kilos et les séances. Tout s'additionne depuis tes débuts et rien ne redescend.</p><p class="muted">Kilos : charge × reps, à chaque série validée. Une séance compte à partir de 6 séries, une par jour. Après l'or, tu gagnes une étoile tous les 1 000 t et 100 séances.</p><p class="muted small">Au poids du corps, on compte 60\u00a0% de ton poids, et 100\u00a0% pour les tractions et les dips.${num(S.cfg.me&&S.cfg.me.weight)?"":" Sans poids dans ton profil, le calcul prend 70 kg."}</p>`);
   }else if(sh.type==="summary"){
     const d=sh.doc;
-    const mine=lifted(d),after=totalKg()+(S.workouts.some(w=>w.start===d.start)?0:mine),A=tierOf(after),up=A.i>tierOf(after-mine).i;
-    h=sheetShell("Séance enregistrée",`<div class="pal" style="cursor:default">${plateSvg(A.i,{pct:A.pct,big:1})}<span><span class="kg">+${Math.round(mine).toLocaleString("fr-FR")}</span><small>kilos soulevés</small>${up?`<small><b>Disque ${A.t[1].toLowerCase()} gagné !</b></small>`:A.n?`<small>Encore <b>${fmtKg(Math.ceil(A.n[0]-after))}</b> pour le disque ${A.n[1].toLowerCase()}</small>`:""}</span></div><div class="hero"><span class="eyebrow">${fmtDate(d.date)}</span><div class="day">${esc(titleParts(d.name).t)}</div>
-      <div class="stats"><div class="stat"><div class="k">Durée</div><div class="v">${fmtDur(d.end-d.start)}</div></div><div class="stat"><div class="k">Volume</div><div class="v">${fmtKg(d.volume)}</div></div><div class="stat"><div class="k">Records</div><div class="v">${d.prs}</div></div></div></div>
+    const mine=lifted(d),after=totalKg()+(S.workouts.some(w=>w.start===d.start)?0:mine),rest=S.workouts.filter(w=>w.start!==d.start),A=tierOf(after,sessN([...rest,d])),B=tierOf(after-mine,sessN(rest)),up=A.i>B.i,star=A.stars>B.stars,extra=Math.round(mine-num(d.volume));
+    h=sheetShell("Séance enregistrée",`<div class="pal" style="cursor:default">${plateSvg(A.i,{pct:A.pct,big:1})}<span><span class="kg">+${Math.round(mine).toLocaleString("fr-FR")}</span><small>kilos soulevés aujourd'hui</small>${up?`<small><b>Disque ${A.t[1].toLowerCase()} gagné !</b></small>`:star?`<small><b>Étoile ${A.stars} gagnée !</b></small>`:`<small>${leftTxt(A)}</small>`}</span></div><div class="hero"><span class="eyebrow">${fmtDate(d.date)}</span><div class="day">${esc(titleParts(d.name).t)}</div>
+      <div class="stats"><div class="stat"><div class="k">Durée</div><div class="v">${fmtDur(d.end-d.start)}</div></div><div class="stat"><div class="k">Volume</div><div class="v">${fmtKg(d.volume)}</div></div><div class="stat"><div class="k">Records</div><div class="v">${d.prs}</div></div></div>${extra>0?`<p class="muted small">Volume : seulement les charges que tu as notées. Le disque ajoute ton poids de corps soulevé, ${fmtKg(extra)} aujourd'hui.</p>`:""}</div>
       <button class="btn wide" data-act="closesheet">Fermer</button>`);
   }
   el.innerHTML=h;
@@ -1799,6 +1827,7 @@ document.addEventListener("click",async ev=>{
   case"chk":{const i=+b.dataset.i,j=+b.dataset.j,ex=S.active.ex[i],s=ex.sets[j];
     if(!s.done){const prev=prevFor(ex.exId),p=prev&&prev[j];const pk=planKg(ex,j);if(!s.kg&&pk)s.kg=String(pk);else if(!s.kg&&p)s.kg=String(p.kg);if(!s.reps&&p)s.reps=String(p.reps);
       if(!num(s.reps)){toast("Indique les reps avant de valider");return}
+      const odd=oddLoad(ex.exId,num(s.kg),num(s.reps)),key=s.kg+"x"+s.reps;if(odd&&s.ask!==key){s.ask=key;saveActive();renderWo();toast(`Tu confirmes ${odd} ? Touche encore pour valider`);return}delete s.ask;
       s.done=true;const nx=ex.sets[j+1],r=nx&&nx.pre!=null?nx.pre:num(ex.rest);S.rest=null;if(r>0)S.rest={end:Date.now()+r*1000,total:r*1000}}
     else s.done=false;
     saveActive();renderWo();renderRest();break}
